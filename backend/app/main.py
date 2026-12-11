@@ -1,6 +1,25 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="Pharmacy Companion")
+from app.api.sync import router as sync_router
+from app.config import settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler = None
+    if settings.sync_enabled:
+        from app.sync.scheduler import start_scheduler
+
+        scheduler = start_scheduler()
+    yield
+    if scheduler is not None:
+        scheduler.shutdown(wait=False)
+
+
+app = FastAPI(title="Pharmacy Companion", lifespan=lifespan)
+app.include_router(sync_router)
 
 
 @app.get("/health")
