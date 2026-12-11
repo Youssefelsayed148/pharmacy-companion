@@ -27,3 +27,15 @@ export function agoText(seconds: number | null): string {
   if (seconds < 3600) return s.sync.agoMinutes(Math.round(seconds / 60));
   return s.sync.agoHours(Math.round(seconds / 3600));
 }
+
+export function dateTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+export function daysSince(iso: string): number {
+  const d = new Date(iso + "T00:00:00");
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  return Math.round((now.getTime() - d.getTime()) / 86400000);
+}
+
+export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

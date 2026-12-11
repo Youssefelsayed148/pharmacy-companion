@@ -21,6 +21,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     es.onerror = () => setState((p) => ({ ...p, connected: false }));
     es.addEventListener("sync", refresh);
     es.addEventListener("alerts", refresh);
+    es.addEventListener("shift", refresh);
+    es.addEventListener("credit", refresh);
+    es.addEventListener("dues", refresh);
     return () => es.close();
   }, [qc]);
 

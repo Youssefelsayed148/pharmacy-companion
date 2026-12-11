@@ -103,3 +103,25 @@ export interface DailyReport {
   attention: { kind: string; item_name: string; value_at_risk: Money | null }[];
   currency: string | null;
 }
+
+// Phase 4: shift closing, credit, supplier dues
+export interface Shift {
+  id: number; status: "open" | "closed"; opened_at: string; opened_by: string | null; opening_float: Money;
+  // Only on closed shifts. While a shift is open the backend never sends an expected figure.
+  closed_at?: string; closed_by?: string | null; counted_cash?: Money; non_cash_total?: Money;
+  sales_total?: Money; expected_cash?: Money; difference?: Money; note?: string | null;
+}
+export type Bucket = "0_30" | "31_60" | "61_90" | "91_plus";
+export type Ageing = Record<Bucket, Money>;
+export interface CreditCustomer {
+  id: number; name: string; code: string | null; phone: string | null; balance: Money; ageing: Ageing; oldest_open_charge: string | null;
+}
+export interface CreditOverview { total_owed: Money; ageing: Ageing; customers: CreditCustomer[] }
+export interface CreditEntry { id: number; kind: "charge" | "payment"; amount: Money; entry_date: string; note: string | null; actor: string | null; voided: boolean }
+export interface CreditCustomerDetail extends CreditCustomer { entries: CreditEntry[] }
+export interface DuesSupplier { supplier_source_id: string; supplier_name: string; due: Money; overdue: Money; credit_left: Money; next_due: string | null }
+export interface DuesOverview { total_due: Money; total_overdue: Money; suppliers: DuesSupplier[] }
+export interface DuesInvoice { id: number; invoice_no: string | null; invoice_date: string; due_date: string | null; amount: Money; purchase_no: string | null; voided: boolean }
+export interface DuesPayment { id: number; paid_date: string; amount: Money; note: string | null; voided: boolean }
+export interface DuesSupplierDetail { supplier_source_id: string; supplier_name: string; due: Money; overdue: Money; credit_left: Money; invoices: DuesInvoice[]; payments: DuesPayment[] }
+export interface UnbilledPurchase { purchase_no: string; supplier_source_id: string; supplier_name: string; purchased_on: string; total: Money }

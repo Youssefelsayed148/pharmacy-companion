@@ -1,5 +1,8 @@
 import { assistant } from "./assistant";
+import { closing } from "./closing";
 import { common } from "./common";
+import { credit } from "./credit";
+import { dues } from "./dues";
 import { expiry } from "./expiry";
 import { home } from "./home";
 import { orders } from "./orders";
@@ -7,5 +10,5 @@ import { palette } from "./palette";
 import { report } from "./report";
 import { stock } from "./stock";
 
-export const s = { ...common, assistant, palette, home, expiry, orders, stock, report };
+export const s = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues };
 export type Strings = typeof s;

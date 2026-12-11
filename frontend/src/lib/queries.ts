@@ -3,6 +3,7 @@ import { api, post } from "./api";
 import type {
   Alert, AlertSummary, AssistantAnswer, AssistantKind, ItemDetail, KpiHistory, OrderGroup,
   SalesOverview, SearchResults, Settings, StockList, SyncStatus, DailyReport,
+  CreditCustomerDetail, CreditOverview, DuesOverview, DuesSupplierDetail, Shift, UnbilledPurchase,
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
@@ -48,3 +49,27 @@ export function useAlertAction() {
 }
 
 export const tomorrowIso = () => new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+
+// Phase 4
+export const useShiftCurrent = () => useQuery({ queryKey: ["shift"], queryFn: () => api<{ shift: Shift | null }>("/shifts/current") });
+export const useShifts = () => useQuery({ queryKey: ["shifts"], queryFn: () => api<Shift[]>("/shifts?limit=30") });
+export const useCredit = () => useQuery({ queryKey: ["credit"], queryFn: () => api<CreditOverview>("/credit/customers") });
+export const useCustomer = (id: string | null) =>
+  useQuery({ queryKey: ["customer", id], queryFn: () => api<CreditCustomerDetail>(`/credit/customers/${id}`), enabled: !!id });
+export const useDues = () => useQuery({ queryKey: ["dues"], queryFn: () => api<DuesOverview>("/dues/suppliers") });
+export const useSupplierDues = (id: string | null) =>
+  useQuery({ queryKey: ["supplier-dues", id], queryFn: () => api<DuesSupplierDetail>(`/dues/suppliers/${encodeURIComponent(id!)}`), enabled: !!id });
+export const useUnbilled = () => useQuery({ queryKey: ["unbilled"], queryFn: () => api<UnbilledPurchase[]>("/dues/purchases") });
+
+/** POST that refreshes every Phase 4 query afterwards. */
+export function useFinancePost<B, R = unknown>(path: string | ((b: B) => string)) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: B) => post<R>(typeof path === "function" ? path(body) : path, body),
+    onSuccess: () => { for (const key of ["shift", "shifts", "credit", "customer", "dues", "supplier-dues", "unbilled"]) qc.invalidateQueries({ queryKey: [key] }); },
+  });
+}
+
+/** The person using this screen, remembered in this browser (free text, there is no login yet). */
+export function getActor(): string { try { return localStorage.getItem("companion.actor") ?? ""; } catch { return ""; } }
+export function setActor(v: string) { try { localStorage.setItem("companion.actor", v); } catch { /* private mode: not remembered */ } }
