@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11
+Last updated: 2026-12-11 (end of step 1 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -23,22 +23,23 @@ Last updated: 2026-12-11
 - [x] SPEC.md, AGENTS.md, STATE.md drafted
 - [x] Clickable UI prototype approved by Youssef (desktop with light and dark, plus phone view): https://claude.ai/artifact/3GH5z8Qz3y9KyichV8BXMx
 - [x] UI and UX section added to the spec, with the "will it sell in time" rule
+- [x] Docs copied into the repo and committed
+- [x] Step 1, repo skeleton: folders per AGENTS.md, Docker Compose (companion PostgreSQL + backend), `.env.example`, `.gitignore`, FastAPI `/health`, Alembic with an empty first migration, README. Checked: `/health` returns 200, Alembic upgrade and downgrade run on PostgreSQL 16. `docker compose up` itself was not run (no Docker daemon in the build container), so run it once on a machine with Docker.
 
 ## In progress
-- [ ] Copy the three docs into the repo (`docs/` and root) and commit
+- [ ] Step 2, fake legacy database: waiting for its own plan and approval
 
 ## Next
-1. Repo skeleton: backend, frontend, fake_legacy, Docker Compose, `.env.example`
-2. Generate the fake legacy database (messy names, batches with expiry, sales, purchases, suppliers)
-3. Mapping file format and loader with validation
-4. Read-only adapter for the fake database, then the delta sync and the `sync_run` log
-5. Reconciliation test: synced sales total equals the source total
-6. Expiry rules with value at risk, then shortages, then dead stock
-7. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle
-8. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
-9. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
-10. Phone layout and PWA manifest
-11. Test the discovery script on a normal PC before the visit
+1. Generate the fake legacy database (messy names, batches with expiry, sales, purchases, suppliers)
+2. Mapping file format and loader with validation
+3. Read-only adapter for the fake database, then the delta sync and the `sync_run` log
+4. Reconciliation test: synced sales total equals the source total
+5. Expiry rules with value at risk, then shortages, then dead stock
+6. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle
+7. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
+8. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
+9. Phone layout and PWA manifest
+10. Test the discovery script on a normal PC before the visit
 
 ## Blocked or waiting on the pharmacy visit
 - Database engine, version and name
@@ -48,4 +49,4 @@ Last updated: 2026-12-11
 - Price, duration and pilot success numbers (set with the owner after the audit)
 
 ## Notes for the next session
-Start from "Next" step 1. When the real database is known, only the adapter and the mapping file should need to change.
+Start from "Next" step 1 (fake legacy database), after a plan is approved. Run `docker compose up --build` once on a machine with Docker to confirm the stack. When the real database is known, only the adapter and the mapping file should need to change.
