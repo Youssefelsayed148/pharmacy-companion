@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of Phase 3 session)
+Last updated: 2026-12-11 (end of Phase 4 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -33,16 +33,18 @@ Last updated: 2026-12-11 (end of Phase 3 session)
 - [x] Phase 2, alerts (migration 0004: `alert`, `alert_action`, `settings`): expiry with value at risk, expired/30/60/90 windows and "likely unsold"; shortages with suggested reorder quantities and estimated cost; dead stock; alert engine (idempotent, keeps staff actions); API `/alerts`, `/alerts/summary`, `/alerts/{id}/actions`, `/orders/suggestions`, `/orders/export.csv`; scheduler runs rules after changed syncs, hourly and nightly. 8 tests pass, checked on throwaway PostgreSQL 16 (Docker still not run). On the fake data: 158 expiry alerts, 18 shortages, 0 dead-stock items.
 - [x] Report for Phases 1 and 2: `docs/REPORT_PHASE_1_2.md`
 - [x] Phase 3 (steps 7 to 10), dashboard: backend additions (migration 0005: `kpi_snapshot`, `order_draft`, `report_run`; endpoints for settings, sales, KPIs, stock, search, assistant, reports, SSE events, order approval; daily PDF with ReportLab, job at 21:00; documented in `docs/API.md`); frontend (Vite, React, TypeScript, Tailwind v4 on the theme variables, Radix plus cmdk, Recharts): Home, Expiry, Orders, Stock, Daily report, assistant, item drawer, Ctrl+K palette, light/dark, phone layout, PWA, nginx `frontend` service in Compose. 11 backend tests pass. Axe-core clean on 6 routes x light/dark x desktop/phone; 19 browser behavior checks pass. Report: `docs/REPORT_PHASE_3.md`.
+- [x] Phase 4, money screens (migrations 0006 and 0007, with downgrades): shift closing with a blind cash count, customer credit with ageing (payments applied to the oldest charges first), supplier dues (payments to the earliest-due invoice first; invoices can come from a synced purchase). Screens Closing, Credit, Supplier dues, two Home insight cards, nav entries (phone: "More screens" on Home). 19 backend tests pass (8 new in `tests/test_finance.py`); axe-core clean on 38 states; 36 browser checks pass. Report: `docs/REPORT_PHASE_4.md`.
 
 ## In progress
-- [ ] Nothing. Phases 1 to 3 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
+- [ ] Nothing. Phases 1 to 4 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
 
 ## Next
 1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
+1b. Decide with the owner: cash expected figure depends on the cashier typing the card/non-cash total (legacy has no payment type yet); roles (cashier vs owner) do not exist
 2. Run `docker compose up --build` on a machine with Docker (never run yet: db, legacy_db, backend, frontend, reports volume)
 3. Test the discovery script on a normal PC before the visit
 4. Owner inputs: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window (90), currency, daily target, owner and pharmacy names
-5. Later phases, not started: Telegram, closing and cash count, credit and dues, Arabic strings, Excel export
+5. Later, not started: Telegram, invoice reading from photos, Arabic strings, Excel export, login and roles
 
 ## Blocked or waiting on the pharmacy visit
 - Database engine, version and name
@@ -61,6 +63,13 @@ Last updated: 2026-12-11 (end of Phase 3 session)
 - Theme is stored per browser. No login or roles (`actor` is free text). No Arabic yet (structure ready).
 - Expiry batch list shows up to 200 rows per tab. The sync banner shows raw error text.
 - The build warns about a chunk over 500 kB.
+
+## Known limits (Phase 4)
+- Docker untested. Shift times assume the backend and database share a timezone.
+- Non-cash total is typed by the cashier at close; once the real legacy payment data is known it can be read from sync.
+- No login or roles: `actor` is free text, and anyone can void an entry (voids keep the row).
+- The 91+ day ageing bucket is covered by a unit-level check only, not in the browser. A backend restart in the middle of a shift was not tested.
+- Phone navigation: four bottom tabs, other screens through "More screens" on Home and the palette; the whole phone flow was not tested end to end.
 
 ## Notes for the next session
 - Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).

@@ -55,6 +55,9 @@ npm run build      # type-check and production build
 Live updates arrive over server-sent events (`GET /events`). API shapes are in `docs/API.md`. Settings with no assumed value (`currency`, `daily_target`, `owner_name`, `pharmacy_name`, `report_hour`) are edited through `PUT /settings`; until set, amounts show as plain numbers and names as `[Owner name]` and `[Pharmacy name]`.
 See `docs/REPORT_PHASE_3.md` for what exists, how it was checked, and known limits.
 
+## Money screens (Phase 4)
+Closing (blind cash count per shift), Credit (customer balances with ageing), and Supplier dues (due and overdue, invoices and payments). All of it is typed into the companion; nothing is written to the legacy database, and mistakes are corrected by voiding an entry, not deleting it. During an open shift no endpoint reveals the expected cash; it is computed only when the count is submitted. Endpoints are in `docs/API.md` ("Phase 4"). See `docs/REPORT_PHASE_4.md`.
+
 ## Tests
 They use real databases (no mocks). Needs a PostgreSQL where you may create databases `companion_test` and `fake_legacy_test`:
 ```bash
