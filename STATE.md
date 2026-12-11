@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of Phase 1 session)
+Last updated: 2026-12-11 (end of Phase 2 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -30,17 +30,19 @@ Last updated: 2026-12-11 (end of Phase 1 session)
 - [x] Step 4, read-only adapter, delta sync (idempotent, small batches, cursor per table), `sync_run` log, APScheduler (fast in opening hours, slow at night, backoff), `GET /sync/status` (migration 0003; added `sync_cursor` table, not in the original spec list)
 - [x] Step 5, nightly 7-day reconciliation (re-pull, remove vanished rows, compare daily sales totals, mismatch fails the run) and 4 tests (reconciliation total, idempotence, read-only login, failed sync visible)
 - Checked on throwaway PostgreSQL 16 clusters: 4 tests pass; live run picked up simulated sales within seconds. NOT run: `docker compose up` (no Docker daemon in the build container), so the Compose files for `legacy_db`, `fake_legacy_tools` and the backend wiring are untested.
+- [x] Phase 2, alerts (migration 0004: `alert`, `alert_action`, `settings`): expiry with value at risk, expired/30/60/90 windows and "likely unsold"; shortages with suggested reorder quantities and estimated cost; dead stock; alert engine (idempotent, keeps staff actions); API `/alerts`, `/alerts/summary`, `/alerts/{id}/actions`, `/orders/suggestions`, `/orders/export.csv`; scheduler runs rules after changed syncs, hourly and nightly. 8 tests pass, checked on throwaway PostgreSQL 16 (Docker still not run). On the fake data: 158 expiry alerts, 18 shortages, 0 dead-stock items.
+- [x] Report for Phases 1 and 2: `docs/REPORT_PHASE_1_2.md`
 
 ## In progress
-- [ ] Nothing. Phase 1 (steps 1 to 5) is built; waiting for review of PR #1 and a plan for Phase 2
+- [ ] Nothing. Phases 1 and 2 are built; waiting for review of PR #1 and a plan for Phase 3 (screens)
 
 ## Next
-1. Expiry rules with value at risk and "likely unsold", then shortages, then dead stock (Phase 2)
-2. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle
-3. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
-4. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
-5. Phone layout and PWA manifest
-6. Test the discovery script on a normal PC before the visit
+1. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle (confirm component and chart libraries first, SPEC 12)
+2. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
+3. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
+4. Phone layout and PWA manifest
+5. Test the discovery script on a normal PC before the visit
+6. Owner inputs for the rules: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window, currency, daily target
 
 ## Blocked or waiting on the pharmacy visit
 - Database engine, version and name
@@ -51,5 +53,5 @@ Last updated: 2026-12-11 (end of Phase 1 session)
 
 ## Notes for the next session
 - Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).
-- Known limits: rows committed late with an older modified date are missed by the fast poll and caught by the nightly reconciliation. Only sale and purchase lines are re-checked by date; the "failure alert" in Phase 1 is the `sync_run` record plus `/sync/status` (the `alert` table and dashboard banner come later).
+- Known limits: rows committed late with an older modified date are missed by the fast poll and caught by the nightly reconciliation. Only sale and purchase lines are re-checked by date; the likely-unsold rate is per item and applies to every batch of that item (as SPEC writes it); the "failure alert" in Phase 1 is the `sync_run` record plus `/sync/status` (the `alert` table and dashboard banner come later).
 - When the real database is known, only the adapter and the mapping file should need to change.

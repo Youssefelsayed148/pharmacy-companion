@@ -34,6 +34,17 @@ curl localhost:8000/sync/status   # state: ok | late | failing | never
 ```
 The mapping file is `mappings/fake_legacy.yaml`. Every run is recorded in the `sync_run` table.
 
+## Alerts (Phase 2)
+Rules turn the synced data into alerts: expiry (expired, 30, 60, 90 days, with value at risk and likely unsold), shortages with suggested reorder quantities, and dead stock. Settings (`lead_time_days`, `cover_days`, `dead_stock_days`, `rate_window_days`) live in the `settings` table; the defaults are placeholders.
+```bash
+docker compose run --rm backend python -m app.sync rules
+curl "localhost:8000/alerts?kind=expiry"      # ranked by value at risk
+curl localhost:8000/alerts/summary
+curl localhost:8000/orders/suggestions        # draft orders per supplier
+curl -o order.csv localhost:8000/orders/export.csv
+```
+See `docs/REPORT_PHASE_1_2.md` for what exists, results on the fake data, and known limits.
+
 ## Tests
 They use real databases (no mocks). Needs a PostgreSQL where you may create databases `companion_test` and `fake_legacy_test`:
 ```bash
@@ -43,7 +54,7 @@ export TEST_LEGACY_ADMIN_URL=postgresql://USER:PASS@HOST:PORT/fake_legacy_test
 export TEST_LEGACY_RO_URL=postgresql://legacy_ro:RO_PASS@HOST:PORT/fake_legacy_test
 cd backend && python -m pytest
 ```
-They cover the reconciliation check (synced sales total equals the source total), idempotent sync, the read-only login, and a failed sync being logged and visible.
+They cover the reconciliation check (synced sales total equals the source total), idempotent sync, the read-only login, a failed sync being logged and visible, and the money logic of the rules (value at risk, expiry windows, likely unsold, reorder quantities, dead-stock cutoff).
 
 ## Migrations
 ```bash

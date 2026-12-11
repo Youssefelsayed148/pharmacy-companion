@@ -62,7 +62,7 @@ def world():
     with get_engine().begin() as c:
         c.execute(text(
             "TRUNCATE supplier, item, batch, stock_level, sale_line, purchase_line, "
-            "sync_cursor, sync_run, mapping_version RESTART IDENTITY"
+            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings RESTART IDENTITY CASCADE"
         ))
     mapping, _ = load_mapping(settings.mapping_path)
     adapter = PostgresAdapter(LEGACY_RO, settings.legacy_timeout_ms)
@@ -84,3 +84,14 @@ def source_sales_total(admin_url: str, since) -> "object":
             'SELECT COALESCE(SUM("Qty" * "UnitPrc"), 0) FROM "tbl_SalesLines" WHERE "SaleDt" >= %s',
             (since,),
         ).fetchone()[0]
+
+
+@pytest.fixture
+def companion():
+    """Empty companion database and a session factory (for hand-seeded rule tests)."""
+    with get_engine().begin() as c:
+        c.execute(text(
+            "TRUNCATE supplier, item, batch, stock_level, sale_line, purchase_line, "
+            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings RESTART IDENTITY CASCADE"
+        ))
+    return get_session_factory()
