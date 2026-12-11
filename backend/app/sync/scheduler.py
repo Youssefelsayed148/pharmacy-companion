@@ -4,7 +4,12 @@ from datetime import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
+from pathlib import Path
+
+from app.appsettings import DEFAULT_REPORT_HOUR, read_settings
 from app.config import Settings, settings
+from app.db import get_session_factory
+from app.reports.daily import generate_daily_pdf
 from app.sync import service
 
 log = logging.getLogger("sync")
@@ -42,6 +47,22 @@ def _run_rules(kinds: list[str] | None = None) -> None:
         log.exception("rules failed (recorded in sync_run)")
 
 
+def _daily_report() -> None:
+    try:
+        generate_daily_pdf(get_session_factory(), datetime.now().date(), Path(settings.reports_dir))
+    except Exception:
+        log.exception("daily report failed (recorded in report_run)")
+
+
+def _report_hour() -> int:
+    try:
+        with get_session_factory()() as s:
+            return int(read_settings(s)["report_hour"])
+    except Exception:
+        log.exception("could not read report_hour; using the default")
+        return DEFAULT_REPORT_HOUR
+
+
 def _nightly() -> None:
     try:
         service.run_reconcile()
@@ -58,5 +79,7 @@ def start_scheduler() -> BackgroundScheduler:
                   max_instances=1, coalesce=True, id="rules_hourly")
     sched.add_job(_nightly, "cron", hour=settings.sync_reconcile_hour, minute=0,
                   max_instances=1, coalesce=True, id="reconcile")
+    sched.add_job(_daily_report, "cron", hour=_report_hour(), minute=0,
+                  max_instances=1, coalesce=True, id="daily_report")  # change of report_hour needs a restart
     sched.start()
     return sched

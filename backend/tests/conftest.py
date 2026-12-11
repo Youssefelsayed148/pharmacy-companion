@@ -62,7 +62,7 @@ def world():
     with get_engine().begin() as c:
         c.execute(text(
             "TRUNCATE supplier, item, batch, stock_level, sale_line, purchase_line, "
-            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings RESTART IDENTITY CASCADE"
+            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run RESTART IDENTITY CASCADE"
         ))
     mapping, _ = load_mapping(settings.mapping_path)
     adapter = PostgresAdapter(LEGACY_RO, settings.legacy_timeout_ms)
@@ -92,6 +92,6 @@ def companion():
     with get_engine().begin() as c:
         c.execute(text(
             "TRUNCATE supplier, item, batch, stock_level, sale_line, purchase_line, "
-            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings RESTART IDENTITY CASCADE"
+            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run RESTART IDENTITY CASCADE"
         ))
     return get_session_factory()

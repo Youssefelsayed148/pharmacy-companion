@@ -5,9 +5,12 @@ condition clears becomes resolved, and reopens if the condition returns.
 """
 from datetime import date, datetime, timezone
 
-from sqlalchemy import select
+from decimal import Decimal
 
-from app.models import Alert, AlertAction
+from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert
+
+from app.models import Alert, AlertAction, KpiSnapshot
 from app.rules.dead_stock import dead_stock_candidates
 from app.rules.expiry import expiry_candidates
 from app.rules.shortage import shortage_candidates
@@ -49,8 +52,22 @@ def run_rules(session_factory, as_of: date | None = None, kinds: list[str] | Non
                     alert.status, alert.resolved_at = "resolved", now
                     resolved += 1
             result[kind] = {"active": len(candidates), "new": new, "reopened": reopened, "resolved": resolved}
+        _snapshot_kpis(s, as_of, now)
         s.commit()
     return result
+
+
+def _snapshot_kpis(s, day: date, now: datetime) -> None:
+    """Store today's KPI values (open, not snoozed alerts) so the screens can draw sparklines."""
+    def visible(q):
+        return q.where(Alert.status == "open", or_(Alert.snoozed_until.is_(None), Alert.snoozed_until <= now))
+
+    expiring = s.scalar(visible(select(func.coalesce(func.sum(Alert.value_at_risk), 0)).where(Alert.kind == "expiry")))
+    below = s.scalar(visible(select(func.count()).where(Alert.kind == "shortage")))
+    dead = s.scalar(visible(select(func.coalesce(func.sum(Alert.value_at_risk), 0)).where(Alert.kind == "dead_stock")))
+    for key, value in (("expiring_value", expiring), ("items_below_minimum", below), ("dead_stock_value", dead)):
+        stmt = insert(KpiSnapshot).values(day=day, key=key, value=Decimal(value))
+        s.execute(stmt.on_conflict_do_update(index_elements=["day", "key"], set_={"value": stmt.excluded.value}))
 
 
 def apply_action(

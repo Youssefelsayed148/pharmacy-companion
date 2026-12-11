@@ -1,0 +1,77 @@
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+from fastapi import APIRouter
+from sqlalchemy import Date, cast, func, select
+from sqlalchemy.orm import Session
+
+from app import appsettings
+from app.db import get_session_factory
+from app.models import SaleLine
+
+router = APIRouter()
+CENT = Decimal("0.01")
+
+
+def money(value) -> Decimal:
+    return Decimal(value or 0).quantize(CENT)
+
+
+def day_stats(session: Session, day: date) -> tuple[Decimal, int, int]:
+    """(total, lines, invoices) for one day. total = sum(quantity x unit price); returns are negative."""
+    start = datetime.combine(day, time.min)
+    total, lines, invoices = session.execute(
+        select(
+            func.coalesce(func.sum(SaleLine.quantity * SaleLine.unit_price), 0),
+            func.count(SaleLine.id),
+            func.count(func.distinct(SaleLine.invoice_no)),
+        ).where(SaleLine.sold_at >= start, SaleLine.sold_at < start + timedelta(days=1))
+    ).one()
+    return money(total), lines, invoices
+
+
+def change_pct(today_total: Decimal, last_total: Decimal) -> float | None:
+    if last_total == 0:
+        return None
+    return round(float((today_total - last_total) / last_total * 100), 1)
+
+
+def build_overview(session: Session, today: date | None = None) -> dict:
+    today = today or date.today()
+    total, lines, invoices = day_stats(session, today)
+    last_day = today - timedelta(days=7)
+    last_total, _, _ = day_stats(session, last_day)
+
+    first = today - timedelta(days=13)
+    day_col = cast(SaleLine.sold_at, Date)
+    by_day = {
+        d: money(t)
+        for d, t in session.execute(
+            select(day_col, func.sum(SaleLine.quantity * SaleLine.unit_price))
+            .where(SaleLine.sold_at >= datetime.combine(first, time.min),
+                   SaleLine.sold_at < datetime.combine(today + timedelta(days=1), time.min))
+            .group_by(day_col)
+        )
+    }
+    series = [{"date": (first + timedelta(days=i)).isoformat(),
+               "total": str(by_day.get(first + timedelta(days=i), money(0)))} for i in range(14)]
+
+    cfg = appsettings.read_settings(session)
+    target = appsettings.parse_target(cfg["daily_target"])
+    target_pct = round(float(total / target * 100), 1) if target else None
+    return {
+        "today": {"date": today.isoformat(), "total": str(total), "lines": lines, "invoices": invoices},
+        "same_day_last_week": {"date": last_day.isoformat(), "total": str(last_total)},
+        "change_pct": change_pct(total, last_total),
+        "series": series,
+        "daily_target": str(target) if target is not None else None,
+        "target_pct": target_pct,
+        "currency": cfg["currency"],
+    }
+
+
+@router.get("/sales/overview")
+def sales_overview() -> dict:
+    """Sales today versus the same weekday last week, the last 14 days, and progress to the daily target."""
+    with get_session_factory()() as s:
+        return build_overview(s)

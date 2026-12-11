@@ -6,7 +6,10 @@ from sqlalchemy import select
 
 from app.adapters.postgres import PostgresAdapter
 from app.config import settings
+from datetime import datetime, timezone
+
 from app.db import get_session_factory
+from app.events import bus
 from app.mapping import load_mapping
 from app.models import MappingVersion
 from app.sync.delta import delta_sync
@@ -48,7 +51,10 @@ def _run(kind: str, work):
 
 
 def run_delta() -> dict:
-    return _run("delta", lambda sf, a, m: delta_sync(sf, a, m, settings.sync_batch_size))
+    counts = _run("delta", lambda sf, a, m: delta_sync(sf, a, m, settings.sync_batch_size))
+    if any(counts.values()):
+        bus.publish("sync", {"finished_at": datetime.now(timezone.utc).isoformat(), "rows": counts})
+    return counts
 
 
 def run_reconcile() -> dict:
@@ -59,4 +65,6 @@ def run_rules(kinds: list[str] | None = None) -> dict:
     """Recompute alerts from the companion database (no legacy access). Logged as kind 'rules'."""
     sf = get_session_factory()
     with _rules_lock:
-        return run_logged(sf, "rules", lambda: _run_rules(sf, kinds=kinds))
+        result = run_logged(sf, "rules", lambda: _run_rules(sf, kinds=kinds))
+    bus.publish("alerts", {"kinds": list(result)})
+    return result

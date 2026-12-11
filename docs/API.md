@@ -1,0 +1,44 @@
+# Backend API (Phase 3 additions and earlier endpoints)
+
+Routes have **no `/api` prefix** (the frontend proxy adds and strips it). All money is a decimal **string** (`"7945.82"`). Dates are ISO (`2026-12-11`). "Today" is the server's local date. Currency is a separate setting; amounts carry no symbol.
+
+## Settings
+- `GET /settings` -> `{"currency":null|str,"daily_target":null|str,"owner_name":null|str,"pharmacy_name":null|str,"report_hour":21}`
+- `PUT /settings` partial body, same keys. `null` clears a value. `report_hour` 0-23, `daily_target` a number >= 0 (else 422). `report_hour` takes effect at the next backend start.
+
+## Sales and KPIs
+- `GET /sales/overview` -> `{"today":{"date","total","lines","invoices"},"same_day_last_week":{"date","total"},"change_pct":number|null,"series":[{"date","total"}x14, oldest first, zero-filled, last = today],"daily_target":str|null,"target_pct":number|null,"currency":str|null}`. `total` = sum(quantity x unit price), returns reduce it. `change_pct` is null when last week's total is 0. Today is a partial day.
+- `GET /kpi/history` -> `{"expiring_value":[{"date","value"}],"items_below_minimum":[...],"dead_stock_value":[...]}`. Up to 14 days from the daily snapshot the rules engine writes. Short or empty at first.
+
+## Alerts and orders (Phase 2)
+Every alert `payload` now has `item_name` (expiry alerts gained it next to `batch_no`; shortage and dead-stock alerts already had it).
+
+- `GET /alerts?kind=&horizon=&status=open&limit=100`, `GET /alerts/summary`, `POST /alerts/{id}/actions` `{"action":"done"|"postponed"|"assigned","snoozed_until"?,"assignee"?,"note"?,"actor"?}`
+- `GET /orders/suggestions`, `GET /orders/export.csv`
+- **New** `POST /orders/approve` body `{"supplier_source_id":str|null,"lines":[{"item_source_id","item_name","qty":int>=0,"est_unit_cost":str|null}],"actor":str|null}` -> `text/csv` attachment with header row `supplier,item,qty,est_unit_cost,est_line_total`, response header `X-Order-Draft-Id`. Lines with qty 0 are skipped (all zero -> 422, negative qty -> 422). Stored in `order_draft` as `approved` with the total of the lines that have a cost. Nothing is sent to the supplier.
+
+## Stock
+- `GET /stock?tab=all|low|expiring|dead&q=&limit=50&offset=0` -> `{"total":n,"items":[{"item_source_id","name","supplier_name":str|null,"stock":int,"min_qty":int,"health":"out"|"low"|"ok","units_30d":int,"value":str,"has_expiry_alert":bool,"is_dead":bool}]}`. `out`: stock <= 0; `low`: stock < min_qty. `value` = sum(quantity x unit cost) of batches with stock. `low` tab: out first, then by name. Other tabs: by value, largest first. `expiring`: has an open or handled expiry alert. `dead`: has an open dead-stock alert.
+- `GET /items/{item_source_id}` (404 if unknown) -> `{"item_source_id","name","supplier_name","sell_price","avg_cost":str|null,"margin_pct":number|null,"stock","min_qty","units_30d","daily_rate":str,"sales_14d":[{"date","units"}x14],"batches":[{"batch_source_id","batch_no","expiry_date","days_left","quantity","unit_cost","value_at_risk","likely_unsold_units","verdict":"sells_in_time"|"likely_unsold"}],"alerts":[{"id","kind","status","horizon","value_at_risk":str|null}],"suggested_order_qty":int|null}`. `batches` lists only batches with quantity > 0, soonest expiry first (already expired ones have negative `days_left`). `avg_cost` is quantity-weighted over those batches. `margin_pct` = (sell price - avg cost) / sell price. `alerts` are not-resolved ones. `suggested_order_qty` comes from an open shortage alert.
+- `GET /search?q=` (under 2 characters -> empty lists) -> `{"items":[{"item_source_id","name"}],"batches":[{"batch_source_id","batch_no","item_source_id","item_name"}],"suppliers":[{"supplier_source_id","name"}]}`, at most 6 each, case-insensitive contains.
+
+## Assistant (fixed questions, no language model)
+`GET /assistant/ask?q=expiring|order|sales_today|dead_stock` (other values -> 422) -> `{"q":..., "data":{...}}`
+- `expiring`: `{"by_horizon":{"0"|"30"|"60"|"90":{"value_at_risk","batches"}},"likely_unsold_value","top":[{"item_name","batch_no","days_left","value_at_risk","likely_unsold_value"}]}` (up to 3)
+- `order`: `{"items_below_minimum":n,"suppliers":[{"supplier_name","lines","est_total"}]}`
+- `sales_today`: `{"today","same_day_last_week","change_pct"}` as in `/sales/overview`
+- `dead_stock`: `{"items":n,"value","top":[{"item_name","value_at_risk","last_sold_at"}]}` (up to 3)
+
+## Daily report
+- `GET /reports/daily?date=YYYY-MM-DD` (default today) -> `{"date","sales_total","same_day_last_week_total","change_pct","lines","invoices","payment_split":null,"attention":[{"kind","item_name","value_at_risk":str|null}] (top 5 open alerts by value),"currency"}`. `payment_split` is always null: the legacy data model has no payment method yet.
+- `GET /reports/daily.pdf?date=` -> `application/pdf`. Every call is logged in `report_run`. A scheduled job also saves the PDF to `REPORTS_DIR` (default `<repo>/reports`, git-ignored) each day at `report_hour` and logs it.
+
+## Live updates
+`GET /events` -> `text/event-stream`.
+- `event: sync` `data: {"finished_at":"<iso>","rows":{"supplier":0,...,"sale_line":5,...}}` after a successful delta that changed rows.
+- `event: alerts` `data: {"kinds":["shortage"]}` after each rules run.
+- `: heartbeat` comment every 15 s; `: connected` first.
+The bus is in-process, so it works with **one** backend process (as deployed). Behind a proxy, turn response buffering off (the endpoint sends `X-Accel-Buffering: no`).
+
+## Sync and run history (Phase 1)
+`GET /sync/status` -> `{"state":"ok"|"late"|"failing"|"never","last_synced_at","seconds_since_last_sync","late_after_seconds","last_delta":{...}|null,"last_reconcile":{...}|null}`, `GET /health` -> `{"status":"ok"}`.

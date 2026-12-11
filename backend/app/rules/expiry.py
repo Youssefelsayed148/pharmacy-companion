@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Batch
+from app.models import Batch, Item
 from app.rules.common import (
     Candidate, daily_rate, get_params, horizon_for, likely_unsold, units_sold,
 )
@@ -14,6 +14,7 @@ def expiry_candidates(session: Session, as_of: date) -> list[Candidate]:
     params = get_params(session)
     window = params["rate_window_days"]
     sold = units_sold(session, as_of, window)
+    names = {i.source_id: i.name for i in session.scalars(select(Item))}
     out = []
     for b in session.scalars(select(Batch).where(Batch.quantity > 0)):
         days_left = (b.expiry_date - as_of).days
@@ -32,6 +33,7 @@ def expiry_candidates(session: Session, as_of: date) -> list[Candidate]:
             value_at_risk=b.quantity * b.unit_cost,
             likely_unsold_value=unsold * b.unit_cost,
             payload={
+                "item_name": names.get(b.item_source_id, b.item_source_id),
                 "batch_no": b.batch_no,
                 "expiry_date": b.expiry_date.isoformat(),
                 "days_left": days_left,

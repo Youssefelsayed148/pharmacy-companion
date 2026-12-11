@@ -17,3 +17,6 @@ dist/
 *.sqlite
 *.bak
 backups/
+
+# Generated daily reports
+reports/

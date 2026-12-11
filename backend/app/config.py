@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     legacy_db_url: str = ""
     mapping_path: str = str(_DEFAULT_MAPPING)
     legacy_timeout_ms: int = 5000
+    reports_dir: str = str(Path(__file__).resolve().parents[2] / "reports")
 
     sync_enabled: bool = False
     sync_poll_seconds: int = 15  # fast polling during opening hours
