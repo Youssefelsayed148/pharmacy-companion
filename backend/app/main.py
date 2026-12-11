@@ -2,6 +2,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.credit import router as credit_router
+from app.api.dues import router as dues_router
+from app.api.shifts import router as shifts_router
 from app.api.alerts import router as alerts_router
 from app.api.assistant import router as assistant_router
 from app.api.events import router as events_router
@@ -32,7 +35,7 @@ app = FastAPI(title="Pharmacy Companion", lifespan=lifespan)
 app.include_router(sync_router)
 app.include_router(alerts_router)
 for r in (orders_router, assistant_router, events_router, kpi_router, reports_router,
-          sales_router, search_router, settings_router, stock_router):
+          sales_router, search_router, settings_router, stock_router, shifts_router, credit_router, dues_router):
     app.include_router(r)
 
 

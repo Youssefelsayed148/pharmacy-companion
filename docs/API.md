@@ -43,3 +43,29 @@ The bus is in-process, so it works with **one** backend process (as deployed). B
 
 ## Sync and run history (Phase 1)
 `GET /sync/status` -> `{"state":"ok"|"late"|"failing"|"never","last_synced_at","seconds_since_last_sync","late_after_seconds","last_delta":{...}|null,"last_reconcile":{...}|null}`, `GET /health` -> `{"status":"ok"}`.
+
+## Phase 4: shift closing, customer credit, supplier dues
+All amounts are decimal strings. Entries are made in the companion only. Mistakes are corrected with `void` (the row stays, marked voided). `actor` is free text (no login yet). Shift times are naive local time.
+
+### Shifts (blind cash count)
+- `GET /shifts/current` -> `{"shift": null}` or `{"shift": {id, status:"open", opened_at, opened_by, opening_float}}`. While open, NO expected figure is ever returned.
+- `POST /shifts/open` `{opening_float?, actor?}` -> 201 shift; 409 if one is already open.
+- `POST /shifts/{id}/close` `{counted_cash, non_cash_total?, note?, actor?}` -> the closed shift: `{..., closed_at, closed_by, counted_cash, non_cash_total, sales_total, expected_cash, difference, note}`. `expected_cash = opening_float + sales_total - non_cash_total`; `sales_total` = synced sales between open and close; `difference = counted_cash - expected_cash` (negative = short). 404 unknown, 409 already closed.
+- `GET /shifts?limit=` -> closed shifts, newest first.
+
+### Customer credit
+- `GET /credit/customers` -> `{total_owed, ageing:{"0_30","31_60","61_90","91_plus"}, customers:[{id,name,code,phone,balance,ageing,oldest_open_charge}]}` sorted by balance, highest first. Payments are applied to the oldest charges first.
+- `POST /credit/customers` `{name, code?, phone?}` -> 201 customer summary; 409 duplicate code.
+- `GET /credit/customers/{id}` -> summary plus `entries:[{id,kind,amount,entry_date,note,actor,voided}]` newest first.
+- `POST /credit/customers/{id}/entries` `{kind:"charge"|"payment", amount>0, entry_date?, note?, actor?}` -> 201 `{id}`.
+- `POST /credit/entries/{id}/void`.
+
+### Supplier dues
+- `GET /dues/suppliers` -> `{total_due, total_overdue, suppliers:[{supplier_source_id, supplier_name, due, overdue, credit_left, next_due}]}` (overdue first). Payments go to the earliest-due invoice first; an invoice due today is not yet overdue; no due date means never overdue.
+- `GET /dues/suppliers/{supplier_source_id}` -> totals plus `invoices[]` and `payments[]` (with `voided`).
+- `GET /dues/purchases` -> synced purchases with no invoice yet: `[{purchase_no, supplier_source_id, supplier_name, purchased_on, total}]` (total = sum of quantity x unit cost).
+- `POST /dues/invoices` `{supplier_source_id, amount>0, invoice_no?, invoice_date?, due_date?, purchase_no?, note?, actor?}` -> 201 `{id}`; 409 if that `purchase_no` already has an invoice.
+- `POST /dues/payments` `{supplier_source_id, amount>0, paid_date?, note?, actor?}` -> 201 `{id}`.
+- `POST /dues/invoices/{id}/void`, `POST /dues/payments/{id}/void`.
+
+Live events: `shift`, `credit`, `dues` are published on `/events` after a change.
