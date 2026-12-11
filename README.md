@@ -5,7 +5,7 @@ A read-only companion that sits beside a pharmacy's existing system, syncs from 
 Nothing in this repo ever writes to the legacy database.
 
 ## Layout
-`backend/` FastAPI app and Alembic migrations, `frontend/` React dashboard (not started), `fake_legacy/` generated fake pharmacy data, `mappings/` per-pharmacy YAML mappings, `docs/` the spec.
+`backend/` FastAPI app and Alembic migrations, `frontend/` React dashboard (Vite, TypeScript, Tailwind v4), `fake_legacy/` generated fake pharmacy data, `mappings/` per-pharmacy YAML mappings, `docs/` the spec.
 
 ## Run
 ```bash
@@ -13,7 +13,7 @@ cp .env.example .env        # then edit the password (keep DATABASE_URL in step)
 docker compose up --build
 curl localhost:8000/health  # {"status":"ok"}
 ```
-The backend runs `alembic upgrade head` on start.
+The backend runs `alembic upgrade head` on start. The dashboard is served by the `frontend` service at `http://localhost:${FRONTEND_PORT:-8080}` (nginx; it proxies `/api/` to the backend). Daily PDF reports are written to the `reports` volume.
 
 ## Fake legacy database
 A second PostgreSQL (`legacy_db`) holds FAKE data only. The app reads it with the read-only login `legacy_ro`.
@@ -44,6 +44,16 @@ curl localhost:8000/orders/suggestions        # draft orders per supplier
 curl -o order.csv localhost:8000/orders/export.csv
 ```
 See `docs/REPORT_PHASE_1_2.md` for what exists, results on the fake data, and known limits.
+
+## Dashboard (Phase 3)
+Screens: Home, Expiry center, Orders, Stock, Daily report, plus the assistant (four fixed questions answered from backend queries, no language model), the item drawer, and the Ctrl+K palette. Light and dark themes (remembered per browser), phone layout with a bottom tab bar, installable PWA.
+```bash
+cd frontend && npm install
+npm run dev        # http://localhost:5173, proxies /api to localhost:8000
+npm run build      # type-check and production build
+```
+Live updates arrive over server-sent events (`GET /events`). API shapes are in `docs/API.md`. Settings with no assumed value (`currency`, `daily_target`, `owner_name`, `pharmacy_name`, `report_hour`) are edited through `PUT /settings`; until set, amounts show as plain numbers and names as `[Owner name]` and `[Pharmacy name]`.
+See `docs/REPORT_PHASE_3.md` for what exists, how it was checked, and known limits.
 
 ## Tests
 They use real databases (no mocks). Needs a PostgreSQL where you may create databases `companion_test` and `fake_legacy_test`:

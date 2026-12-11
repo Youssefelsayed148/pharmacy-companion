@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of Phase 2 session)
+Last updated: 2026-12-11 (end of Phase 3 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -32,17 +32,17 @@ Last updated: 2026-12-11 (end of Phase 2 session)
 - Checked on throwaway PostgreSQL 16 clusters: 4 tests pass; live run picked up simulated sales within seconds. NOT run: `docker compose up` (no Docker daemon in the build container), so the Compose files for `legacy_db`, `fake_legacy_tools` and the backend wiring are untested.
 - [x] Phase 2, alerts (migration 0004: `alert`, `alert_action`, `settings`): expiry with value at risk, expired/30/60/90 windows and "likely unsold"; shortages with suggested reorder quantities and estimated cost; dead stock; alert engine (idempotent, keeps staff actions); API `/alerts`, `/alerts/summary`, `/alerts/{id}/actions`, `/orders/suggestions`, `/orders/export.csv`; scheduler runs rules after changed syncs, hourly and nightly. 8 tests pass, checked on throwaway PostgreSQL 16 (Docker still not run). On the fake data: 158 expiry alerts, 18 shortages, 0 dead-stock items.
 - [x] Report for Phases 1 and 2: `docs/REPORT_PHASE_1_2.md`
+- [x] Phase 3 (steps 7 to 10), dashboard: backend additions (migration 0005: `kpi_snapshot`, `order_draft`, `report_run`; endpoints for settings, sales, KPIs, stock, search, assistant, reports, SSE events, order approval; daily PDF with ReportLab, job at 21:00; documented in `docs/API.md`); frontend (Vite, React, TypeScript, Tailwind v4 on the theme variables, Radix plus cmdk, Recharts): Home, Expiry, Orders, Stock, Daily report, assistant, item drawer, Ctrl+K palette, light/dark, phone layout, PWA, nginx `frontend` service in Compose. 11 backend tests pass. Axe-core clean on 6 routes x light/dark x desktop/phone; 19 browser behavior checks pass. Report: `docs/REPORT_PHASE_3.md`.
 
 ## In progress
-- [ ] Nothing. Phases 1 and 2 are built; waiting for review of PR #1 and a plan for Phase 3 (screens)
+- [ ] Nothing. Phases 1 to 3 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
 
 ## Next
-1. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle (confirm component and chart libraries first, SPEC 12)
-2. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
-3. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
-4. Phone layout and PWA manifest
-5. Test the discovery script on a normal PC before the visit
-6. Owner inputs for the rules: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window, currency, daily target
+1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
+2. Run `docker compose up --build` on a machine with Docker (never run yet: db, legacy_db, backend, frontend, reports volume)
+3. Test the discovery script on a normal PC before the visit
+4. Owner inputs: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window (90), currency, daily target, owner and pharmacy names
+5. Later phases, not started: Telegram, closing and cash count, credit and dues, Arabic strings, Excel export
 
 ## Blocked or waiting on the pharmacy visit
 - Database engine, version and name
@@ -50,6 +50,17 @@ Last updated: 2026-12-11 (end of Phase 2 session)
 - A read-only login
 - Whether cost and batch expiry are recorded reliably
 - Price, duration and pilot success numbers (set with the owner after the audit)
+
+## Known limits (Phase 3)
+- Docker and Compose untested, including the nginx frontend and the `reports` volume.
+- The daily-report job (21:00) is registered but has never fired; PDF generation was run by hand and by test.
+- SSE assumes one backend process; tested with one client.
+- The fake data has 0 dead-stock items, so dead-stock screens were not seen with data.
+- Payment split on the report shows "not available yet" (not in the legacy model).
+- Non-sales KPI sparklines are empty until `kpi_snapshot` rows accumulate.
+- Theme is stored per browser. No login or roles (`actor` is free text). No Arabic yet (structure ready).
+- Expiry batch list shows up to 200 rows per tab. The sync banner shows raw error text.
+- The build warns about a chunk over 500 kB.
 
 ## Notes for the next session
 - Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).
