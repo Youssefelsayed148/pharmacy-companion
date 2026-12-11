@@ -64,7 +64,7 @@ All amounts are decimal strings. Entries are made in the companion only. Mistake
 - `GET /dues/suppliers` -> `{total_due, total_overdue, suppliers:[{supplier_source_id, supplier_name, due, overdue, credit_left, next_due}]}` (overdue first). Payments go to the earliest-due invoice first; an invoice due today is not yet overdue; no due date means never overdue.
 - `GET /dues/suppliers/{supplier_source_id}` -> totals plus `invoices[]` and `payments[]` (with `voided`).
 - `GET /dues/purchases` -> synced purchases with no invoice yet: `[{purchase_no, supplier_source_id, supplier_name, purchased_on, total}]` (total = sum of quantity x unit cost).
-- `POST /dues/invoices` `{supplier_source_id, amount>0, invoice_no?, invoice_date?, due_date?, purchase_no?, note?, actor?}` -> 201 `{id}`; 409 if that `purchase_no` already has an invoice.
+- `POST /dues/invoices` `{supplier_source_id, amount>0, invoice_no?, invoice_date?, due_date?, purchase_no?, note?, actor?}` -> 201 `{id}`; 409 if that supplier's `purchase_no` already has an invoice (purchase numbers repeat across suppliers, so uniqueness is per supplier plus number).
 - `POST /dues/payments` `{supplier_source_id, amount>0, paid_date?, note?, actor?}` -> 201 `{id}`.
 - `POST /dues/invoices/{id}/void`, `POST /dues/payments/{id}/void`.
 

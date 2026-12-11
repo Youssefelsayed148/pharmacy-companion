@@ -107,3 +107,18 @@ def test_invoice_due_today_is_not_overdue_yet():
     assert (d.due, d.overdue) == (D("80.00"), D("0.00"))
     d = supplier_dues([(D("80"), TODAY - timedelta(days=1), TODAY - timedelta(days=30))], [], TODAY)
     assert d.overdue == D("80.00")
+
+
+def test_same_purchase_number_from_two_suppliers_can_both_be_billed(companion):
+    sf, c = companion, TestClient(app)
+    with sf() as s:
+        for n, sup in enumerate(["S1", "S2"]):
+            s.add(PurchaseLine(source_id=f"q{n}", purchase_no="P9", item_source_id="A", supplier_source_id=sup,
+                               quantity=1, unit_cost=D("10"), purchased_at=datetime.now()))
+        s.commit()
+    assert len(c.get("/dues/purchases").json()) == 2
+    assert c.post("/dues/invoices", json={"supplier_source_id": "S1", "amount": "10", "purchase_no": "P9"}).status_code == 201
+    left = c.get("/dues/purchases").json()
+    assert [(p["supplier_source_id"], p["purchase_no"]) for p in left] == [("S2", "P9")]
+    assert c.post("/dues/invoices", json={"supplier_source_id": "S2", "amount": "10", "purchase_no": "P9"}).status_code == 201
+    assert c.post("/dues/invoices", json={"supplier_source_id": "S2", "amount": "10", "purchase_no": "P9"}).status_code == 409

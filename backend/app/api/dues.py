@@ -86,8 +86,8 @@ def supplier(supplier_source_id: str) -> dict:
 def unbilled_purchases() -> list[dict]:
     """Synced purchases that have not been turned into an invoice yet, with their cost total."""
     with get_session_factory()() as s:
-        billed = set(s.scalars(select(SupplierInvoice.purchase_no).where(
-            SupplierInvoice.purchase_no.is_not(None), SupplierInvoice.voided_at.is_(None))))
+        billed = set(s.execute(select(SupplierInvoice.supplier_source_id, SupplierInvoice.purchase_no).where(
+            SupplierInvoice.purchase_no.is_not(None), SupplierInvoice.voided_at.is_(None))).all())
         names = {x.source_id: x.name for x in s.scalars(select(Supplier))}
         rows = s.execute(select(
             PurchaseLine.purchase_no, PurchaseLine.supplier_source_id, func.min(PurchaseLine.purchased_at),
@@ -96,7 +96,7 @@ def unbilled_purchases() -> list[dict]:
          .order_by(func.min(PurchaseLine.purchased_at).desc()).limit(200)).all()
     return [{"purchase_no": n, "supplier_source_id": sid, "supplier_name": names.get(sid, sid),
              "purchased_on": at.date().isoformat(), "total": str(q(t or 0))}
-            for n, sid, at, t in rows if n not in billed]
+            for n, sid, at, t in rows if (sid, n) not in billed]
 
 
 @router.post("/dues/invoices", status_code=201)
@@ -110,7 +110,7 @@ def add_invoice(body: InvoiceIn) -> dict:
             s.commit()
         except IntegrityError:
             s.rollback()
-            raise HTTPException(409, "that purchase already has an invoice")
+            raise HTTPException(409, "that supplier purchase already has an invoice")
         iid = inv.id
     bus.publish("dues", {"supplier_source_id": body.supplier_source_id})
     return {"id": iid}
