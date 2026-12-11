@@ -7,7 +7,9 @@ import { KpiCard } from "../components/KpiCard";
 import { ProgressRing } from "../components/ProgressRing";
 import type { Tone } from "../components/StatusChip";
 import { money, pct, shortDate, weekdayInitial } from "../lib/format";
-import { tomorrowIso, useAlertAction, useAlerts, useKpiHistory, useOrders, useSales, useSettings, useSummary } from "../lib/queries";
+import { tomorrowIso, useAlertAction, useAlerts, useCredit, useDues, useKpiHistory, useOrders, useSales, useSettings, useSummary } from "../lib/queries";
+import { Link } from "react-router-dom";
+import { MONEY_NAV } from "../components/AppShell";
 import { useToast } from "../lib/toast";
 import { s } from "../strings/en";
 
@@ -22,6 +24,8 @@ export function Home() {
   const { data: sales } = useSales();
   const { data: kpi } = useKpiHistory();
   const { data: orders } = useOrders();
+  const { data: dues } = useDues();
+  const { data: creditData } = useCredit();
   const { data: top } = useAlerts({ kind: "expiry", limit: 3 });
   const act = useAlertAction();
   const cur = settings?.currency ?? null;
@@ -60,8 +64,20 @@ export function Home() {
         title={s.home.deadTitle(summary.dead_stock.items)} why={s.home.deadWhy}
         actions={[{ label: s.home.deadAction, primary: true, onClick: () => nav("/stock?tab=dead") }]} />,
     });
+    if (dues && Number(dues.total_overdue) > 0) list.push({
+      key: "dues", impact: Number(dues.total_overdue),
+      node: (c) => <InsightCard key="dues" tag={s.home.tag.dues} tone="danger" impact={s.home.duesImpact(money(dues.total_due, c))}
+        title={s.home.duesTitle(money(dues.total_overdue, c))} why={s.home.duesWhy(dues.suppliers.filter((x) => Number(x.overdue) > 0).length)}
+        actions={[{ label: s.home.duesAction, primary: true, onClick: () => nav("/dues") }]} />,
+    });
+    if (creditData && Number(creditData.total_owed) > 0) list.push({
+      key: "credit", impact: Number(creditData.total_owed),
+      node: (c) => <InsightCard key="credit" tag={s.home.tag.credit} tone="warn" impact={s.home.creditImpact(creditData.customers.filter((x) => Number(x.balance) > 0).length)}
+        title={s.home.creditTitle(money(creditData.total_owed, c))} why={s.home.creditWhy}
+        actions={[{ label: s.home.creditAction, primary: true, onClick: () => nav("/credit") }]} />,
+    });
     return list.sort((a, b) => b.impact - a.impact);
-  }, [summary, orders, nav]);
+  }, [summary, orders, dues, creditData, nav]);
 
   const batchCards = (top ?? []).map((a) => {
     const p = a.payload as { days_left: number; quantity: number; likely_unsold_units: number; batch_no: string | null; item_name?: string };
@@ -149,6 +165,15 @@ export function Home() {
         </div>
         <AssistantPanel className="hidden xl:flex xl:w-[380px] xl:shrink-0 xl:self-start" />
       </div>
+
+      <nav aria-label={s.moreTitle} className="rounded-[18px] border border-line bg-surface p-5 shadow-card md:hidden">
+        <h2 className="text-base font-bold">{s.moreTitle}</h2>
+        <ul className="mt-2 divide-y divide-line">
+          {[{ to: "/stock", label: s.nav.stock }, { to: "/report", label: s.nav.report }, ...MONEY_NAV].map((n) => (
+            <li key={n.to}><Link to={n.to} className="flex min-h-11 items-center py-2.5 text-[15px] font-semibold text-brand">{n.label}</Link></li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }
