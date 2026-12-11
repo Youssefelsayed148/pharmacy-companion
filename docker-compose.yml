@@ -1,0 +1,80 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - companion_pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  legacy_db:
+    # FAKE legacy database for development only. Never point the app at a real one from this file.
+    image: postgres:16
+    environment:
+      POSTGRES_DB: fake_legacy
+      POSTGRES_USER: ${LEGACY_ADMIN_USER}
+      POSTGRES_PASSWORD: ${LEGACY_ADMIN_PASSWORD}
+    volumes:
+      - fake_legacy_pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${LEGACY_DB_PORT:-5434}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LEGACY_ADMIN_USER} -d fake_legacy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      # Read-only login. The backend never receives the fake database's admin login.
+      LEGACY_DB_URL: ${LEGACY_DB_URL}
+      MAPPING_PATH: /app/mappings/fake_legacy.yaml
+      REPORTS_DIR: /app/reports
+      SYNC_ENABLED: ${SYNC_ENABLED:-true}
+    volumes:
+      - ./mappings:/app/mappings:ro
+      - reports:/app/reports
+    depends_on:
+      db:
+        condition: service_healthy
+      legacy_db:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
+  # Generates / changes the FAKE database. Run on demand:
+  #   docker compose run --rm fake_legacy_tools python /fake_legacy/generate.py generate
+  fake_legacy_tools:
+    profiles: ["tools"]
+    build: ./backend
+    environment:
+      LEGACY_ADMIN_URL: ${LEGACY_ADMIN_URL}
+      LEGACY_RO_PASSWORD: ${LEGACY_RO_PASSWORD}
+    volumes:
+      - ./fake_legacy:/fake_legacy:ro
+    depends_on:
+      legacy_db:
+        condition: service_healthy
+
+volumes:
+  reports:
+  companion_pgdata:
+  fake_legacy_pgdata:

@@ -1,0 +1,30 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { AssistantScreen } from "./screens/AssistantScreen";
+import { Closing } from "./screens/Closing";
+import { Credit } from "./screens/Credit";
+import { Dues } from "./screens/Dues";
+import { Expiry } from "./screens/Expiry";
+import { Home } from "./screens/Home";
+import { Orders } from "./screens/Orders";
+import { Report } from "./screens/Report";
+import { Stock } from "./screens/Stock";
+
+export function App() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<Home />} />
+        <Route path="expiry" element={<Expiry />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="stock" element={<Stock />} />
+        <Route path="report" element={<Report />} />
+        <Route path="closing" element={<Closing />} />
+        <Route path="credit" element={<Credit />} />
+        <Route path="dues" element={<Dues />} />
+        <Route path="assistant" element={<AssistantScreen />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "./theme/theme.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-onbrand: var(--onbrand);
+  --color-brand-soft: var(--brandSoft);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--dangerBg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warnBg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--okBg);
+  --color-glass: var(--glass);
+  --color-scrim: var(--scrim);
+  --shadow-card: var(--shadow);
+  /* No remote font: core features must work without internet. */
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* In the base layer so utility classes (text-onbrand, text-brand ...) can override these. */
+@layer base {
+  html { background: var(--bg); color: var(--text); }
+  body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+}
+
+/* Chart colors come from tokens. */
+.bar { fill: var(--barDim); }
+.bar-today { fill: var(--bar); }
+.ring-track { stroke: var(--surface2); }
+.ring-value { stroke: var(--brand); }
+.spark-line { stroke: var(--brand); }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bar) 55%, transparent); }
+  70% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--bar) 0%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bar) 0%, transparent); }
+}
+@keyframes slideIn { from { transform: translateX(var(--slide-from, 100%)); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.fade-up { animation: fadeUp 0.35s ease both; }
+.pulse-dot { animation: pulse 2s infinite; }
+.drawer-in { animation: slideIn 0.25s ease both; }
+[dir="rtl"] .drawer-in { --slide-from: -100%; }
+.overlay-in { animation: fadeIn 0.2s ease both; }
+.lift { transition: transform 0.2s, box-shadow 0.2s, background 0.2s; }
+.lift:hover { transform: translateY(-2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}

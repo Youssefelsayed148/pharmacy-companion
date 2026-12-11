@@ -1,0 +1,65 @@
+# Mapping for the FAKE legacy database (development only). No secrets here.
+# For each standard table: the legacy table, its key column, its "last modified" column,
+# and which legacy column feeds each standard field.
+name: fake_legacy
+tables:
+  supplier:
+    source: tbl_Suppliers
+    key: SupID
+    modified: LastMod
+    columns:
+      name: SupName
+
+  item:
+    source: tbl_Items
+    key: ItemCode
+    modified: LastMod
+    columns:
+      name: ItemNm
+      supplier_source_id: SupID
+      min_qty: MinQty
+      sell_price: SellPrc
+
+  batch:
+    source: tbl_Batches
+    key: BatchID
+    modified: LastMod
+    columns:
+      item_source_id: ItemCode
+      batch_no: BatchNo
+      expiry_date: Exp_Dt
+      quantity: QtyOnHand
+      unit_cost: CostPrc
+
+  stock_level:
+    source: tbl_Stock
+    key: ItemCode
+    modified: LastMod
+    columns:
+      item_source_id: ItemCode
+      quantity: QtyNow
+
+  sale_line:
+    source: tbl_SalesLines
+    key: LineID
+    modified: LastMod
+    columns:
+      invoice_no: InvNo
+      item_source_id: ItemCode
+      batch_source_id: BatchID
+      quantity: Qty
+      unit_price: UnitPrc
+      sold_at: SaleDt
+
+  purchase_line:
+    source: tbl_PurchLines
+    key: PLineID
+    modified: LastMod
+    columns:
+      purchase_no: PurNo
+      item_source_id: ItemCode
+      batch_source_id: BatchID
+      supplier_source_id: SupID
+      quantity: Qty
+      unit_cost: UnitCost
+      purchased_at: PurDt

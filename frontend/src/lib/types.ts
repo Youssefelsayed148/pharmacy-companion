@@ -1,0 +1,127 @@
+// Response shapes of the backend (see docs/API.md). Money values are decimal strings.
+export type Money = string;
+
+export interface SyncRunInfo { kind: string; status: string; started_at: string; finished_at: string | null; error: string | null; detail: unknown }
+export interface SyncStatus {
+  state: "ok" | "late" | "failing" | "never";
+  last_synced_at: string | null;
+  seconds_since_last_sync: number | null;
+  late_after_seconds: number;
+  last_delta: SyncRunInfo | null;
+  last_reconcile: SyncRunInfo | null;
+}
+
+export interface Settings {
+  currency: string | null;
+  daily_target: Money | null;
+  owner_name: string | null;
+  pharmacy_name: string | null;
+  report_hour: number;
+}
+
+export interface AlertPayload { [k: string]: unknown }
+export interface Alert {
+  id: number; kind: "expiry" | "shortage" | "dead_stock"; horizon: number | null; status: string;
+  item_source_id: string; batch_source_id: string | null;
+  value_at_risk: Money | null; likely_unsold_value: Money | null;
+  snoozed_until: string | null; first_seen: string; payload: AlertPayload;
+}
+export interface HorizonSummary { value_at_risk: Money; batches: number; likely_unsold_value?: Money }
+export interface AlertSummary {
+  expiring_by_horizon: Record<"0" | "30" | "60" | "90", HorizonSummary>;
+  expiring_likely_unsold_value: Money;
+  items_below_minimum: number;
+  dead_stock: { items: number; value: Money };
+}
+
+export interface SalesOverview {
+  today: { date: string; total: Money; lines: number; invoices: number };
+  same_day_last_week: { date: string; total: Money };
+  change_pct: number | null;
+  series: { date: string; total: Money }[];
+  daily_target: Money | null;
+  target_pct: number | null;
+  currency: string | null;
+}
+export interface KpiHistory {
+  expiring_value: { date: string; value: Money }[];
+  items_below_minimum: { date: string; value: Money }[];
+  dead_stock_value: { date: string; value: Money }[];
+}
+
+export interface OrderLine {
+  alert_id: number; item_source_id: string; item_name: string; supplier_source_id: string | null;
+  stock: number; min_qty: number; units_sold_in_window: number; window_days: number; daily_rate: string;
+  lead_time_days: number; cover_days: number; suggested_qty: number; est_unit_cost: Money | null; est_line_total: Money | null;
+}
+export interface OrderGroup { supplier_source_id: string | null; supplier_name: string; est_total: Money; lines: OrderLine[] }
+
+export interface StockRow {
+  item_source_id: string; name: string; supplier_name: string | null; stock: number; min_qty: number;
+  health: "out" | "low" | "ok"; units_30d: number; value: Money; has_expiry_alert: boolean; is_dead: boolean;
+}
+export interface StockList { total: number; items: StockRow[] }
+
+export interface ItemBatch {
+  batch_source_id: string; batch_no: string | null; expiry_date: string; days_left: number; quantity: number;
+  unit_cost: Money; value_at_risk: Money; likely_unsold_units: number; verdict: "sells_in_time" | "likely_unsold";
+}
+export interface ItemDetail {
+  item_source_id: string; name: string; supplier_name: string | null; sell_price: Money; avg_cost: Money | null;
+  margin_pct: number | null; stock: number; min_qty: number; units_30d: number; daily_rate: string;
+  sales_14d: { date: string; units: number }[]; batches: ItemBatch[];
+  alerts: { id: number; kind: string; status: string; horizon: number | null; value_at_risk: Money | null }[];
+  suggested_order_qty: number | null;
+}
+
+export interface SearchResults {
+  items: { item_source_id: string; name: string }[];
+  batches: { batch_source_id: string; batch_no: string | null; item_source_id: string; item_name: string }[];
+  suppliers: { supplier_source_id: string; name: string }[];
+}
+
+export type AssistantKind = "expiring" | "order" | "sales_today" | "dead_stock";
+export interface AssistantAnswer {
+  q: AssistantKind;
+  data: {
+    by_horizon?: Record<string, HorizonSummary>;
+    likely_unsold_value?: Money;
+    top?: { item_name: string; batch_no?: string | null; days_left?: number; value_at_risk: Money; likely_unsold_value?: Money; last_sold_at?: string | null }[];
+    items_below_minimum?: number;
+    suppliers?: { supplier_name: string; lines: number; est_total: Money }[];
+    today?: SalesOverview["today"];
+    same_day_last_week?: SalesOverview["same_day_last_week"];
+    change_pct?: number | null;
+    items?: number;
+    value?: Money;
+  };
+}
+
+export interface DailyReport {
+  date: string; sales_total: Money; same_day_last_week_total: Money; change_pct: number | null;
+  lines: number; invoices: number; payment_split: null | Record<string, Money>;
+  attention: { kind: string; item_name: string; value_at_risk: Money | null }[];
+  currency: string | null;
+}
+
+// Phase 4: shift closing, credit, supplier dues
+export interface Shift {
+  id: number; status: "open" | "closed"; opened_at: string; opened_by: string | null; opening_float: Money;
+  // Only on closed shifts. While a shift is open the backend never sends an expected figure.
+  closed_at?: string; closed_by?: string | null; counted_cash?: Money; non_cash_total?: Money;
+  sales_total?: Money; expected_cash?: Money; difference?: Money; note?: string | null;
+}
+export type Bucket = "0_30" | "31_60" | "61_90" | "91_plus";
+export type Ageing = Record<Bucket, Money>;
+export interface CreditCustomer {
+  id: number; name: string; code: string | null; phone: string | null; balance: Money; ageing: Ageing; oldest_open_charge: string | null;
+}
+export interface CreditOverview { total_owed: Money; ageing: Ageing; customers: CreditCustomer[] }
+export interface CreditEntry { id: number; kind: "charge" | "payment"; amount: Money; entry_date: string; note: string | null; actor: string | null; voided: boolean }
+export interface CreditCustomerDetail extends CreditCustomer { entries: CreditEntry[] }
+export interface DuesSupplier { supplier_source_id: string; supplier_name: string; due: Money; overdue: Money; credit_left: Money; next_due: string | null }
+export interface DuesOverview { total_due: Money; total_overdue: Money; suppliers: DuesSupplier[] }
+export interface DuesInvoice { id: number; invoice_no: string | null; invoice_date: string; due_date: string | null; amount: Money; purchase_no: string | null; voided: boolean }
+export interface DuesPayment { id: number; paid_date: string; amount: Money; note: string | null; voided: boolean }
+export interface DuesSupplierDetail { supplier_source_id: string; supplier_name: string; due: Money; overdue: Money; credit_left: Money; invoices: DuesInvoice[]; payments: DuesPayment[] }
+export interface UnbilledPurchase { purchase_no: string; supplier_source_id: string; supplier_name: string; purchased_on: string; total: Money }

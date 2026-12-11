@@ -1,0 +1,44 @@
+"""Owner-editable settings (currency, daily target, names, report hour). Empty by default: nothing is assumed."""
+from decimal import Decimal, InvalidOperation
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Setting
+
+KEYS = ("currency", "daily_target", "owner_name", "pharmacy_name", "report_hour")
+DEFAULT_REPORT_HOUR = 21
+
+
+def read_settings(session: Session) -> dict:
+    out = {"currency": None, "daily_target": None, "owner_name": None, "pharmacy_name": None,
+           "report_hour": DEFAULT_REPORT_HOUR}
+    for row in session.scalars(select(Setting).where(Setting.key.in_(KEYS))):
+        out[row.key] = row.value
+    return out
+
+
+def write_settings(session: Session, updates: dict) -> None:
+    """None clears a setting (the row is deleted, so the default applies again)."""
+    for key, value in updates.items():
+        row = session.get(Setting, key)
+        if value is None:
+            if row is not None:
+                session.delete(row)
+        elif row is None:
+            session.add(Setting(key=key, value=value))
+        else:
+            row.value = value
+    session.commit()
+
+
+def parse_target(value: str | None) -> Decimal | None:
+    if value in (None, ""):
+        return None
+    try:
+        d = Decimal(str(value))
+    except InvalidOperation:
+        raise ValueError("daily_target must be a number")
+    if d < 0:
+        raise ValueError("daily_target must be 0 or more")
+    return d
