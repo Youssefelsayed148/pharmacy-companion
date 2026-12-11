@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of step 1 session)
+Last updated: 2026-12-11 (end of Phase 1 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -25,21 +25,22 @@ Last updated: 2026-12-11 (end of step 1 session)
 - [x] UI and UX section added to the spec, with the "will it sell in time" rule
 - [x] Docs copied into the repo and committed
 - [x] Step 1, repo skeleton: folders per AGENTS.md, Docker Compose (companion PostgreSQL + backend), `.env.example`, `.gitignore`, FastAPI `/health`, Alembic with an empty first migration, README. Checked: `/health` returns 200, Alembic upgrade and downgrade run on PostgreSQL 16. `docker compose up` itself was not run (no Docker daemon in the build container), so run it once on a machine with Docker.
+- [x] Step 2, fake legacy database: `fake_legacy/` (messy quoted names, 300 items, 596 batches, 120 days of sales at default size), read-only role `legacy_ro`, generator guarded to `fake_legacy*` databases, late-changes and simulate commands, Compose `legacy_db` and `fake_legacy_tools`
+- [x] Step 3, mapping format and loader: `mappings/fake_legacy.yaml`, validation that names every missing or unknown field, `mapping_version` table (migration 0002)
+- [x] Step 4, read-only adapter, delta sync (idempotent, small batches, cursor per table), `sync_run` log, APScheduler (fast in opening hours, slow at night, backoff), `GET /sync/status` (migration 0003; added `sync_cursor` table, not in the original spec list)
+- [x] Step 5, nightly 7-day reconciliation (re-pull, remove vanished rows, compare daily sales totals, mismatch fails the run) and 4 tests (reconciliation total, idempotence, read-only login, failed sync visible)
+- Checked on throwaway PostgreSQL 16 clusters: 4 tests pass; live run picked up simulated sales within seconds. NOT run: `docker compose up` (no Docker daemon in the build container), so the Compose files for `legacy_db`, `fake_legacy_tools` and the backend wiring are untested.
 
 ## In progress
-- [ ] Step 2, fake legacy database: waiting for its own plan and approval
+- [ ] Nothing. Phase 1 (steps 1 to 5) is built; waiting for review of PR #1 and a plan for Phase 2
 
 ## Next
-1. Generate the fake legacy database (messy names, batches with expiry, sales, purchases, suppliers)
-2. Mapping file format and loader with validation
-3. Read-only adapter for the fake database, then the delta sync and the `sync_run` log
-4. Reconciliation test: synced sales total equals the source total
-5. Expiry rules with value at risk, then shortages, then dead stock
-6. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle
-7. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
-8. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
-9. Phone layout and PWA manifest
-10. Test the discovery script on a normal PC before the visit
+1. Expiry rules with value at risk and "likely unsold", then shortages, then dead stock (Phase 2)
+2. Frontend foundation: theme variables, strings file, layout shell with navigation, top bar and theme toggle
+3. Shared components: KPI card, insight card, tabs, status chip, drawer, command palette, stepper, charts
+4. Home screen with live updates, then Expiry, Orders, Stock, then the daily PDF
+5. Phone layout and PWA manifest
+6. Test the discovery script on a normal PC before the visit
 
 ## Blocked or waiting on the pharmacy visit
 - Database engine, version and name
@@ -49,4 +50,6 @@ Last updated: 2026-12-11 (end of step 1 session)
 - Price, duration and pilot success numbers (set with the owner after the audit)
 
 ## Notes for the next session
-Start from "Next" step 1 (fake legacy database), after a plan is approved. Run `docker compose up --build` once on a machine with Docker to confirm the stack. When the real database is known, only the adapter and the mapping file should need to change.
+- Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).
+- Known limits: rows committed late with an older modified date are missed by the fast poll and caught by the nightly reconciliation. Only sale and purchase lines are re-checked by date; the "failure alert" in Phase 1 is the `sync_run` record plus `/sync/status` (the `alert` table and dashboard banner come later).
+- When the real database is known, only the adapter and the mapping file should need to change.
