@@ -26,11 +26,20 @@ def _poll() -> None:
         return
     _state["last_started"] = now
     try:
-        service.run_delta()
+        counts = service.run_delta()
         _state["failures"] = 0
+        if any(counts.get(t) for t in ("item", "stock_level", "sale_line", "purchase_line")):
+            _run_rules(["shortage"])
     except Exception:
         _state["failures"] += 1
         log.exception("delta sync failed (recorded in sync_run)")
+
+
+def _run_rules(kinds: list[str] | None = None) -> None:
+    try:
+        service.run_rules(kinds)
+    except Exception:
+        log.exception("rules failed (recorded in sync_run)")
 
 
 def _nightly() -> None:
@@ -38,12 +47,15 @@ def _nightly() -> None:
         service.run_reconcile()
     except Exception:
         log.exception("reconciliation failed (recorded in sync_run)")
+    _run_rules()
 
 
 def start_scheduler() -> BackgroundScheduler:
     sched = BackgroundScheduler()
     sched.add_job(_poll, "interval", seconds=settings.sync_poll_seconds,
                   max_instances=1, coalesce=True, id="poll")
+    sched.add_job(_run_rules, "interval", hours=1, kwargs={"kinds": ["expiry", "dead_stock"]},
+                  max_instances=1, coalesce=True, id="rules_hourly")
     sched.add_job(_nightly, "cron", hour=settings.sync_reconcile_hour, minute=0,
                   max_instances=1, coalesce=True, id="reconcile")
     sched.start()

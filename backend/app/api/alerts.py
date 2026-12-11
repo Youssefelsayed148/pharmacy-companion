@@ -1,0 +1,90 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import func, or_, select
+
+from app.db import get_session_factory
+from app.models import Alert
+from app.rules.engine import apply_action
+
+router = APIRouter()
+
+
+def _visible(q):
+    """Open alerts that are not snoozed."""
+    now = datetime.now(timezone.utc)
+    return q.where(Alert.status == "open", or_(Alert.snoozed_until.is_(None), Alert.snoozed_until <= now))
+
+
+def _alert_dict(a: Alert) -> dict:
+    return {
+        "id": a.id, "kind": a.kind, "horizon": a.horizon, "status": a.status,
+        "item_source_id": a.item_source_id, "batch_source_id": a.batch_source_id,
+        "value_at_risk": a.value_at_risk, "likely_unsold_value": a.likely_unsold_value,
+        "snoozed_until": a.snoozed_until, "first_seen": a.first_seen, "payload": a.payload,
+    }
+
+
+@router.get("/alerts")
+def list_alerts(
+    kind: str | None = None,
+    horizon: int | None = None,
+    status: str = "open",
+    limit: int = Query(100, le=500),
+) -> list[dict]:
+    """Alerts ranked by value at risk (largest first). Default: open and not snoozed."""
+    with get_session_factory()() as s:
+        q = select(Alert)
+        q = _visible(q) if status == "open" else q.where(Alert.status == status)
+        if kind:
+            q = q.where(Alert.kind == kind)
+        if horizon is not None:
+            q = q.where(Alert.horizon == horizon)
+        q = q.order_by(Alert.value_at_risk.desc().nulls_last(), Alert.id).limit(limit)
+        return [_alert_dict(a) for a in s.scalars(q)]
+
+
+@router.get("/alerts/summary")
+def summary() -> dict:
+    """Numbers for the KPI cards (open, not snoozed alerts only)."""
+    with get_session_factory()() as s:
+        def total(kind, col, horizon=None):
+            q = _visible(select(func.coalesce(func.sum(col), 0), func.count()).where(Alert.kind == kind))
+            if horizon is not None:
+                q = q.where(Alert.horizon == horizon)
+            return s.execute(q).one()
+
+        by_horizon = {}
+        for h in (0, 30, 60, 90):
+            value, count = total("expiry", Alert.value_at_risk, h)
+            by_horizon[str(h)] = {"value_at_risk": value, "batches": count}
+        unsold, _ = total("expiry", Alert.likely_unsold_value)
+        _, shortages = total("shortage", Alert.id)
+        dead_value, dead_count = total("dead_stock", Alert.value_at_risk)
+        return {
+            "expiring_by_horizon": by_horizon,
+            "expiring_likely_unsold_value": unsold,
+            "items_below_minimum": shortages,
+            "dead_stock": {"items": dead_count, "value": dead_value},
+        }
+
+
+class ActionIn(BaseModel):
+    action: str
+    snoozed_until: datetime | None = None
+    assignee: str | None = None
+    note: str | None = None
+    actor: str | None = None
+
+
+@router.post("/alerts/{alert_id}/actions")
+def post_action(alert_id: int, body: ActionIn) -> dict:
+    with get_session_factory()() as s:
+        try:
+            row = apply_action(s, alert_id, **body.model_dump())
+        except LookupError as exc:
+            raise HTTPException(404, str(exc))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return {"id": row.id, "alert_id": alert_id, "action": row.action}

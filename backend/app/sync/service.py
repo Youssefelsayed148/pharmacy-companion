@@ -11,10 +11,12 @@ from app.mapping import load_mapping
 from app.models import MappingVersion
 from app.sync.delta import delta_sync
 from app.sync.reconcile import reconcile
+from app.rules.engine import run_rules as _run_rules
 from app.sync.runlog import run_logged
 
 log = logging.getLogger("sync")
 _lock = threading.Lock()
+_rules_lock = threading.Lock()
 
 
 def _record_mapping_version(session_factory, mapping, content_hash: str) -> None:
@@ -51,3 +53,10 @@ def run_delta() -> dict:
 
 def run_reconcile() -> dict:
     return _run("reconcile", lambda sf, a, m: reconcile(sf, a, m, settings.reconcile_days))
+
+
+def run_rules(kinds: list[str] | None = None) -> dict:
+    """Recompute alerts from the companion database (no legacy access). Logged as kind 'rules'."""
+    sf = get_session_factory()
+    with _rules_lock:
+        return run_logged(sf, "rules", lambda: _run_rules(sf, kinds=kinds))

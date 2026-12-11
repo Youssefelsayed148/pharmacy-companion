@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.alerts import router as alerts_router
+from app.api.orders import router as orders_router
 from app.api.sync import router as sync_router
 from app.config import settings
 
@@ -20,6 +22,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Pharmacy Companion", lifespan=lifespan)
 app.include_router(sync_router)
+app.include_router(alerts_router)
+app.include_router(orders_router)
 
 
 @app.get("/health")
