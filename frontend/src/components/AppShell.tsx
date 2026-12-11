@@ -15,8 +15,11 @@ const icons: Record<string, string> = {
   stock: "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   report: "M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6",
   assistant: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
+  closing: "M4 6h16v12H4zM4 10h16M8 15h3",
+  credit: "M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M12 14v3M10.5 15.5h3",
+  dues: "M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8",
 };
-function Icon({ name }: { name: string }) {
+export function Icon({ name }: { name: string }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
 }
 
@@ -26,6 +29,11 @@ const NAV = [
   { to: "/orders", key: "orders", label: s.nav.orders },
   { to: "/stock", key: "stock", label: s.nav.stock },
   { to: "/report", key: "report", label: s.nav.report },
+] as const;
+export const MONEY_NAV = [
+  { to: "/closing", key: "closing", label: s.nav.closing },
+  { to: "/credit", key: "credit", label: s.nav.credit },
+  { to: "/dues", key: "dues", label: s.nav.dues },
 ] as const;
 // The phone shows summary views only: Home, Expiry, Orders and Assistant.
 const TABS = [NAV[0], NAV[1], NAV[2], { to: "/assistant", key: "assistant", label: s.nav.assistant }] as const;
@@ -50,9 +58,14 @@ function Nav() {
           {badge[n.key] ? <span className="rounded-full bg-danger-bg px-2 py-0.5 text-xs font-bold text-danger tabular-nums">{badge[n.key]}</span> : null}
         </NavLink>
       ))}
-      <div className="mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted">{s.comingLater}</div>
-      <div className="px-3 py-2 text-sm text-muted">{s.closingLater}</div>
-      <div className="px-3 py-2 text-sm text-muted">{s.creditLater}</div>
+      <div className="mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted">{s.moneyGroup}</div>
+      {MONEY_NAV.map((n) => (
+        <NavLink key={n.to} to={n.to}
+          className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${isActive ? "bg-brand-soft text-brand" : "text-text hover:bg-surface2"}`}>
+          <Icon name={n.key} />
+          <span className="flex-1">{n.label}</span>
+        </NavLink>
+      ))}
       <div className="mt-auto rounded-xl bg-brand-soft p-3.5 text-xs leading-relaxed"><strong className="text-brand">{s.readOnlyTitle}</strong> {s.readOnlyBody}</div>
     </nav>
   );

@@ -7,6 +7,7 @@ import { s } from "../strings/en";
 const GO = [
   { to: "/", label: s.nav.home }, { to: "/expiry", label: s.nav.expiry }, { to: "/orders", label: s.nav.orders },
   { to: "/stock", label: s.nav.stock }, { to: "/report", label: s.nav.report },
+  { to: "/closing", label: s.nav.closing }, { to: "/credit", label: s.nav.credit }, { to: "/dues", label: s.nav.dues },
 ];
 
 /** Command palette (Ctrl+K). Esc closes it. Searches items, batches and suppliers in the backend. */
