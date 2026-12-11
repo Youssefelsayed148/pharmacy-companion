@@ -40,9 +40,9 @@ export function Home() {
         actions={[{ label: s.home.expiredAction, primary: true, onClick: () => nav("/expiry?tab=0") }]} />,
     });
     if (h["30"].batches > 0) list.push({
-      key: "soon", impact: Number(summary.expiring_likely_unsold_value),
-      node: (c) => <InsightCard key="soon" tag={s.home.tag.soon} tone="warn" impact={s.home.soonImpact(money(summary.expiring_likely_unsold_value, c))}
-        title={s.home.soonTitle(h["30"].batches)} why={s.home.soonWhy(money(h["30"].value_at_risk, c), money(summary.expiring_likely_unsold_value, c))}
+      key: "soon", impact: Number(h["30"].likely_unsold_value ?? 0),
+      node: (c) => <InsightCard key="soon" tag={s.home.tag.soon} tone="warn" impact={s.home.soonImpact(money(h["30"].likely_unsold_value, c))}
+        title={s.home.soonTitle(h["30"].batches)} why={s.home.soonWhy(money(h["30"].value_at_risk, c), money(h["30"].likely_unsold_value, c))}
         actions={[{ label: s.home.soonAction, primary: true, onClick: () => nav("/expiry?tab=30") }]} />,
     });
     if (summary.items_below_minimum > 0) {

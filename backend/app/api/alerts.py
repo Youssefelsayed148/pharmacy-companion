@@ -58,7 +58,8 @@ def summary() -> dict:
         by_horizon = {}
         for h in (0, 30, 60, 90):
             value, count = total("expiry", Alert.value_at_risk, h)
-            by_horizon[str(h)] = {"value_at_risk": value, "batches": count}
+            unsold_h, _ = total("expiry", Alert.likely_unsold_value, h)
+            by_horizon[str(h)] = {"value_at_risk": value, "batches": count, "likely_unsold_value": unsold_h}
         unsold, _ = total("expiry", Alert.likely_unsold_value)
         _, shortages = total("shortage", Alert.id)
         dead_value, dead_count = total("dead_stock", Alert.value_at_risk)

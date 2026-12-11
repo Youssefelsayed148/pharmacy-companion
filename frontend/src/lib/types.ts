@@ -26,7 +26,7 @@ export interface Alert {
   value_at_risk: Money | null; likely_unsold_value: Money | null;
   snoozed_until: string | null; first_seen: string; payload: AlertPayload;
 }
-export interface HorizonSummary { value_at_risk: Money; batches: number }
+export interface HorizonSummary { value_at_risk: Money; batches: number; likely_unsold_value?: Money }
 export interface AlertSummary {
   expiring_by_horizon: Record<"0" | "30" | "60" | "90", HorizonSummary>;
   expiring_likely_unsold_value: Money;

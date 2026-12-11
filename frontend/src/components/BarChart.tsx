@@ -11,7 +11,7 @@ export function BarChart({ data, caption, height = 140, columnLabel, valueLabel 
     <div>
       <div style={{ height }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <RBarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+          <RBarChart accessibilityLayer={false} data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <XAxis dataKey="axis" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10, fill: "var(--muted)" }} />
             <Bar
               dataKey="value" isAnimationActive={!reduce} animationDuration={600}

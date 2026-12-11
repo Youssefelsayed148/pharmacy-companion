@@ -45,7 +45,7 @@ export const common = {
     bannerFailTitle: "The last sync failed",
     bannerFailWhy: (err: string) => `The companion could not finish copying data from the pharmacy system (${err}). Selling is not affected.`,
     bannerNever: "No sync has finished yet. Numbers will appear after the first sync.",
-    bannerAction: "Check the sync status",
+    bannerAction: "What to do: check that the pharmacy computer is on and reachable from this one. The companion retries by itself.",
     liveNow: "Updated just now",
   },
 };

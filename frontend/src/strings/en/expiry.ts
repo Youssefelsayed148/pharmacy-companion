@@ -1,1 +1,37 @@
-export const expiry = {};
+export const expiry = {
+  title: "Expiry center",
+  subtitle: "Batches close to their date, ranked by the money at risk. You decide what to do with each one.",
+  tabsLabel: "Expiry horizon",
+  tabs: { "0": "Expired", "30": "30 days", "60": "60 days", "90": "90 days" } as Record<string, string>,
+  listLabel: (tab: string) => `Batches: ${tab}`,
+  suggested: "Return to supplier, discount or move forward: you decide.",
+  itemFallback: (id: string) => `Item #${id}`,
+  batch: (no: string | null) => (no ? `Batch ${no}` : "Batch (no number)"),
+  expires: (iso: string) => `Expires ${iso}`,
+  quantity: "In stock",
+  valueAtRisk: "Value at risk",
+  likelyUnsold: "Likely unsold",
+  atCost: "at cost",
+  daysLeft: (n: number) => (n < 0 ? `Expired ${-n} ${-n === 1 ? "day" : "days"} ago` : n === 0 ? "Expires today" : `${n} ${n === 1 ? "day" : "days"} left`),
+  verdictSells: "Sells in time",
+  verdictUnsold: (n: number) => `${n} ${n === 1 ? "unit" : "units"} likely unsold`,
+  explainLabel: "Why",
+  explain: (v: { units: number; windowDays: number; rate: string; daysLeft: number; soldBefore: number; quantity: number }) =>
+    `Sold ${v.units} units in the last ${v.windowDays} days (${v.rate}/day); ${v.daysLeft} days left x rate = about ${v.soldBefore} units sold before expiry; ${v.quantity} in stock.`,
+  explainExpired: (v: { daysAgo: number; quantity: number }) =>
+    `Expired ${v.daysAgo} ${v.daysAgo === 1 ? "day" : "days"} ago, so none of it can be sold. ${v.quantity} units are still counted in stock.`,
+  openItem: "Open item",
+  openItemLabel: (name: string) => `Open item: ${name}`,
+  snooze: "Snooze",
+  snoozeLabel: (name: string) => `Snooze until tomorrow: ${name}`,
+  done: "Mark done",
+  doneLabel: (name: string) => `Mark done: ${name}`,
+  snoozedToast: "Snoozed until tomorrow.",
+  doneToast: "Marked done.",
+  empty: {
+    "0": "No expired stock is on the shelf. Nothing to remove.",
+    "30": "Nothing expires within 30 days. Nothing to do here.",
+    "60": "Nothing expires between 31 and 60 days from now.",
+    "90": "Nothing expires between 61 and 90 days from now.",
+  } as Record<string, string>,
+};

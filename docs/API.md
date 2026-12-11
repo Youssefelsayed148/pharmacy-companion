@@ -14,6 +14,7 @@ Routes have **no `/api` prefix** (the frontend proxy adds and strips it). All mo
 Every alert `payload` now has `item_name` (expiry alerts gained it next to `batch_no`; shortage and dead-stock alerts already had it).
 
 - `GET /alerts?kind=&horizon=&status=open&limit=100`, `GET /alerts/summary`, `POST /alerts/{id}/actions` `{"action":"done"|"postponed"|"assigned","snoozed_until"?,"assignee"?,"note"?,"actor"?}`
+- `GET /alerts/summary` returns `expiring_by_horizon` (keys 0, 30, 60, 90, each with `value_at_risk`, `batches`, `likely_unsold_value`), `expiring_likely_unsold_value` (all horizons), `items_below_minimum`, `dead_stock`.
 - `GET /orders/suggestions`, `GET /orders/export.csv`
 - **New** `POST /orders/approve` body `{"supplier_source_id":str|null,"lines":[{"item_source_id","item_name","qty":int>=0,"est_unit_cost":str|null}],"actor":str|null}` -> `text/csv` attachment with header row `supplier,item,qty,est_unit_cost,est_line_total`, response header `X-Order-Draft-Id`. Lines with qty 0 are skipped (all zero -> 422, negative qty -> 422). Stored in `order_draft` as `approved` with the total of the lines that have a cost. Nothing is sent to the supplier.
 

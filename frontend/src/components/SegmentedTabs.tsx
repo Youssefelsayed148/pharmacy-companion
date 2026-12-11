@@ -15,7 +15,7 @@ export function SegmentedTabs({ value, onChange, tabs, label, children }: {
             key={t.value} value={t.value}
             className="rounded-[9px] px-3.5 py-2 text-[13px] font-semibold text-muted data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-card"
           >
-            {t.label}{t.count !== undefined ? <span className="ms-1.5 tabular-nums opacity-80">{t.count}</span> : null}
+            {t.label}{t.count !== undefined ? <span className="ms-1.5 tabular-nums">{t.count}</span> : null}
           </Tabs.Trigger>
         ))}
       </Tabs.List>

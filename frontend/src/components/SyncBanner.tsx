@@ -13,7 +13,7 @@ export function SyncBanner() {
   const tone = failing ? "bg-danger-bg text-danger" : data.state === "late" ? "bg-warn-bg text-warn" : "bg-surface2 text-text";
   return (
     <div role="alert" className={`mx-4 mt-4 rounded-xl px-4 py-3 text-sm md:mx-8 ${tone}`}>
-      <strong className="font-bold">{title}.</strong> {why}
+      <strong className="font-bold">{title}.</strong> {why} {data.state === "never" ? null : s.sync.bannerAction}
     </div>
   );
 }
