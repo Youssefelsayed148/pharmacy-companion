@@ -39,9 +39,11 @@ services:
       # Read-only login. The backend never receives the fake database's admin login.
       LEGACY_DB_URL: ${LEGACY_DB_URL}
       MAPPING_PATH: /app/mappings/fake_legacy.yaml
+      REPORTS_DIR: /app/reports
       SYNC_ENABLED: ${SYNC_ENABLED:-true}
     volumes:
       - ./mappings:/app/mappings:ro
+      - reports:/app/reports
     depends_on:
       db:
         condition: service_healthy
@@ -50,6 +52,13 @@ services:
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
 
   # Generates / changes the FAKE database. Run on demand:
   #   docker compose run --rm fake_legacy_tools python /fake_legacy/generate.py generate
@@ -66,5 +75,6 @@ services:
         condition: service_healthy
 
 volumes:
+  reports:
   companion_pgdata:
   fake_legacy_pgdata:
