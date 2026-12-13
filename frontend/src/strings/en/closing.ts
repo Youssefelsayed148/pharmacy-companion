@@ -3,8 +3,6 @@ export const closing = {
   subtitle: "Count the drawer without seeing what it should hold. The expected amount appears only after you submit.",
   openTitle: "No shift is open",
   openWhy: "Open a shift when the drawer is ready. Sales are counted from the moment you open it.",
-  yourName: "Your name",
-  yourNameHint: "Free text. It is saved in this browser.",
   openingFloat: "Cash already in the drawer (optional)",
   openAction: "Open shift",
   opening: "Opening...",

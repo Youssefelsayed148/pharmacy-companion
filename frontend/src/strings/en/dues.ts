@@ -34,7 +34,6 @@ export const dues = {
   dueDate: "Due date (optional)",
   dueDateHint: "Leave empty if there is no due date. An invoice with no due date is never marked overdue.",
   note: "Note (optional)",
-  yourName: "Your name",
   save: "Save invoice",
   saving: "Saving...",
   cancel: "Cancel",

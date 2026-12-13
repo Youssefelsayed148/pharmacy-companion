@@ -6,7 +6,7 @@ export const common = {
   readOnlyTitle: "Read-only.",
   readOnlyBody: "The companion reads your pharmacy system and never changes it.",
   moneyGroup: "Money",
-  nav: { home: "Home", expiry: "Expiry center", orders: "Orders", stock: "Stock", report: "Daily report", assistant: "Assistant", closing: "Closing", credit: "Credit", dues: "Supplier dues" },
+  nav: { home: "Home", expiry: "Expiry center", orders: "Orders", stock: "Stock", report: "Daily report", assistant: "Assistant", closing: "Closing", credit: "Credit", admin: "Admin", dues: "Supplier dues" },
   moreTitle: "More screens",
   navLabel: "Main navigation",
   tabBarLabel: "Main tabs",

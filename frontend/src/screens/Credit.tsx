@@ -4,7 +4,8 @@ import { Drawer } from "../components/Drawer";
 import { Card, ErrorBox, Field, ghostBtn, primaryBtn, VoidButton } from "../components/Field";
 import { StatusChip } from "../components/StatusChip";
 import { daysSince, money, shortDate, todayIso } from "../lib/format";
-import { getActor, setActor, useCredit, useCustomer, useFinancePost, useSettings } from "../lib/queries";
+import { useCredit, useCustomer, useFinancePost, useSettings } from "../lib/queries";
+import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import type { Ageing, Bucket, CreditCustomer, CreditEntry } from "../lib/types";
 import { s } from "../strings";
@@ -69,6 +70,7 @@ function EntryRow({ e, currency }: { e: CreditEntry; currency: string | null }) 
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
   const voidIt = useFinancePost<{ id: number }>((b) => `/credit/entries/${b.id}/void`);
+  const { can } = useAuth(); // voiding is owner-only
   const kind = e.kind === "charge" ? s.credit.chargeKind : s.credit.paymentKind;
   return (
     <li className="py-3">
@@ -81,7 +83,7 @@ function EntryRow({ e, currency }: { e: CreditEntry; currency: string | null }) 
       </div>
       {e.note ? <p className="mt-1 text-[13px] text-muted">{e.note}</p> : null}
       <div className="mt-1.5">
-        {e.voided ? <StatusChip>{s.credit.voided}</StatusChip> : (
+        {e.voided ? <StatusChip>{s.credit.voided}</StatusChip> : !can("owner") ? null : (
           <VoidButton label={s.credit.voidLabel(kind.toLowerCase(), money(e.amount, currency))} ask={s.credit.voidAsk} yes={s.credit.voidYes} keep={s.credit.voidKeep}
             voidText={s.credit.void} pending={voidIt.isPending} confirming={confirming} setConfirming={setConfirming}
             onConfirm={() => voidIt.mutate({ id: e.id }, { onSuccess: () => { toast(s.credit.voidedToast); setConfirming(false); }, onError: () => toast(s.credit.voidFailed) })} />
@@ -93,12 +95,11 @@ function EntryRow({ e, currency }: { e: CreditEntry; currency: string | null }) 
 
 function EntryForm({ customerId, kind, onDone }: { customerId: number; kind: "charge" | "payment"; onDone: () => void }) {
   const toast = useToast();
-  const [amount, setAmount] = useState(""); const [date, setDate] = useState(todayIso()); const [note, setNote] = useState(""); const [actor, setActorState] = useState(getActor());
-  const add = useFinancePost<{ kind: string; amount: string; entry_date: string; note: string | null; actor: string | null }>(`/credit/customers/${customerId}/entries`);
+  const [amount, setAmount] = useState(""); const [date, setDate] = useState(todayIso()); const [note, setNote] = useState("");
+  const add = useFinancePost<{ kind: string; amount: string; entry_date: string; note: string | null }>(`/credit/customers/${customerId}/entries`);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setActor(actor);
-    add.mutate({ kind, amount, entry_date: date, note: note || null, actor: actor || null }, { onSuccess: () => { toast(s.credit.entrySaved); onDone(); }, onError: () => toast(s.credit.entryFailed) });
+    add.mutate({ kind, amount, entry_date: date, note: note || null }, { onSuccess: () => { toast(s.credit.entrySaved); onDone(); }, onError: () => toast(s.credit.entryFailed) });
   };
   const title = kind === "charge" ? s.credit.formTitleCharge : s.credit.formTitlePayment;
   return (
@@ -107,7 +108,6 @@ function EntryForm({ customerId, kind, onDone }: { customerId: number; kind: "ch
       <Field id={`e-amount-${kind}`} label={s.credit.amount} type="number" inputMode="decimal" min="0.01" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
       <Field id={`e-date-${kind}`} label={s.credit.date} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
       <Field id={`e-note-${kind}`} label={s.credit.note} value={note} onChange={(e) => setNote(e.target.value)} />
-      <Field id={`e-actor-${kind}`} label={s.credit.yourName} value={actor} onChange={(e) => setActorState(e.target.value)} autoComplete="off" />
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={add.isPending || !amount} className={primaryBtn}>{s.credit.saveEntry}</button>
         <button type="button" onClick={onDone} className={ghostBtn}>{s.credit.cancel}</button>

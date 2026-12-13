@@ -3,7 +3,7 @@ import { api, post } from "./api";
 import type {
   Alert, AlertSummary, AssistantAnswer, AssistantKind, ItemDetail, KpiHistory, OrderGroup,
   SalesOverview, SearchResults, Settings, StockList, SyncStatus, DailyReport,
-  ChatAnswer, ChatTurn, NotificationStatus, CreditCustomerDetail, CreditOverview, DuesOverview, DuesSupplierDetail, Shift, UnbilledPurchase,
+  ActivityRow, AppUserRow, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, NotificationStatus, CreditCustomerDetail, CreditOverview, DuesOverview, DuesSupplierDetail, Shift, UnbilledPurchase,
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
@@ -11,7 +11,7 @@ export const useSyncStatus = () => useQuery({ queryKey: ["sync"], queryFn: () =>
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => api<AlertSummary>("/alerts/summary") });
 export const useSales = () => useQuery({ queryKey: ["sales"], queryFn: () => api<SalesOverview>("/sales/overview") });
 export const useKpiHistory = () => useQuery({ queryKey: ["kpi"], queryFn: () => api<KpiHistory>("/kpi/history") });
-export const useOrders = () => useQuery({ queryKey: ["orders"], queryFn: () => api<OrderGroup[]>("/orders/suggestions") });
+export const useOrders = (enabled = true) => useQuery({ queryKey: ["orders"], queryFn: () => api<OrderGroup[]>("/orders/suggestions"), enabled });
 export const useAlerts = (params: { kind?: string; horizon?: number; limit?: number } = {}) => {
   const qs = new URLSearchParams();
   if (params.kind) qs.set("kind", params.kind);
@@ -52,11 +52,11 @@ export const tomorrowIso = () => new Date(Date.now() + 24 * 3600 * 1000).toISOSt
 
 // Phase 4
 export const useShiftCurrent = () => useQuery({ queryKey: ["shift"], queryFn: () => api<{ shift: Shift | null }>("/shifts/current") });
-export const useShifts = () => useQuery({ queryKey: ["shifts"], queryFn: () => api<Shift[]>("/shifts?limit=30") });
-export const useCredit = () => useQuery({ queryKey: ["credit"], queryFn: () => api<CreditOverview>("/credit/customers") });
+export const useShifts = (enabled = true) => useQuery({ queryKey: ["shifts"], queryFn: () => api<Shift[]>("/shifts?limit=30"), enabled });
+export const useCredit = (enabled = true) => useQuery({ queryKey: ["credit"], queryFn: () => api<CreditOverview>("/credit/customers"), enabled });
 export const useCustomer = (id: string | null) =>
   useQuery({ queryKey: ["customer", id], queryFn: () => api<CreditCustomerDetail>(`/credit/customers/${id}`), enabled: !!id });
-export const useDues = () => useQuery({ queryKey: ["dues"], queryFn: () => api<DuesOverview>("/dues/suppliers") });
+export const useDues = (enabled = true) => useQuery({ queryKey: ["dues"], queryFn: () => api<DuesOverview>("/dues/suppliers"), enabled });
 export const useSupplierDues = (id: string | null) =>
   useQuery({ queryKey: ["supplier-dues", id], queryFn: () => api<DuesSupplierDetail>(`/dues/suppliers/${encodeURIComponent(id!)}`), enabled: !!id });
 export const useUnbilled = () => useQuery({ queryKey: ["unbilled"], queryFn: () => api<UnbilledPurchase[]>("/dues/purchases") });
@@ -70,10 +70,6 @@ export function useFinancePost<B, R = unknown>(path: string | ((b: B) => string)
   });
 }
 
-/** The person using this screen, remembered in this browser (free text, there is no login yet). */
-export function getActor(): string { try { return localStorage.getItem("companion.actor") ?? ""; } catch { return ""; } }
-export function setActor(v: string) { try { localStorage.setItem("companion.actor", v); } catch { /* private mode: not remembered */ } }
-
 // Phase 5
 export const useNotificationStatus = () =>
   useQuery({ queryKey: ["notif-status"], queryFn: () => api<NotificationStatus>("/notifications/status"), staleTime: 60_000 });
@@ -83,3 +79,11 @@ export function useChat() {
 export function useSendTelegram() {
   return useMutation({ mutationFn: (date: string) => post<{ status: string }>(`/notifications/telegram/daily?date=${date}`, {}) });
 }
+
+// Phase 6: admin and backups
+export const useBackupStatus = (enabled: boolean) =>
+  useQuery({ queryKey: ["backup-status"], queryFn: () => api<BackupStatus>("/backups/status"), enabled, refetchInterval: 5 * 60_000, retry: false });
+export const useBackupRuns = () => useQuery({ queryKey: ["backup-runs"], queryFn: () => api<BackupRunRow[]>("/backups?limit=30") });
+export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => api<AppUserRow[]>("/users") });
+export const useActivity = (action: string) =>
+  useQuery({ queryKey: ["activity", action], queryFn: () => api<ActivityRow[]>(`/activity?limit=200${action ? `&action=${encodeURIComponent(action)}` : ""}`) });

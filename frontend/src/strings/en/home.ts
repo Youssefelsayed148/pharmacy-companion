@@ -13,6 +13,7 @@ export const home = {
   vsLastWeek: (p: string) => `${p} vs last week`,
   noLastWeek: "No data last week",
   kpiExpiringDelta: (n: number) => `${n} batches`,
+  kpiBelowMinCashier: "items under their minimum",
   kpiBelowMinDelta: (n: number) => `${n} suppliers`,
   kpiDeadDelta: (n: number) => `${n} items`,
   spark: (label: string) => `${label}, trend`,

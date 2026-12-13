@@ -8,7 +8,7 @@ export const common: Common = {
   readOnlyTitle: "للقراءة فقط.",
   readOnlyBody: "المرافق يقرأ بيانات نظام الصيدلية ولا يغيّر فيها أي شيء.",
   moneyGroup: "المال",
-  nav: { home: "الرئيسية", expiry: "مركز الصلاحية", orders: "الطلبيات", stock: "المخزون", report: "التقرير اليومي", assistant: "المساعد", closing: "الإغلاق", credit: "آجل العملاء", dues: "مستحقات الموردين" },
+  nav: { home: "الرئيسية", expiry: "مركز الصلاحية", orders: "الطلبيات", stock: "المخزون", report: "التقرير اليومي", assistant: "المساعد", closing: "الإغلاق", credit: "آجل العملاء", admin: "الإدارة", dues: "مستحقات الموردين" },
   moreTitle: "شاشات أخرى",
   navLabel: "التنقل الرئيسي",
   tabBarLabel: "التبويبات الرئيسية",

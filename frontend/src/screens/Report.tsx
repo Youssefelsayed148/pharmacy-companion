@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { StatusChip, type Tone } from "../components/StatusChip";
 import { ApiError, apiUrl } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import { money, pct } from "../lib/format";
 import { useDailyReport, useNotificationStatus, useSendTelegram } from "../lib/queries";
@@ -18,6 +19,7 @@ export function Report() {
   const today = localIso(new Date());
   const [date, setDate] = useState(today);
   const { data, isLoading, isError } = useDailyReport(date);
+  const { can } = useAuth();
   const { data: notif } = useNotificationStatus();
   const send = useSendTelegram();
   const toast = useToast();
@@ -45,7 +47,7 @@ export function Report() {
           </div>
           <a href={apiUrl(`/reports/daily.pdf?date=${date}`)} download
             className="rounded-xl bg-brand px-[18px] py-[11px] text-sm font-bold text-onbrand shadow-card">{s.report.download}</a>
-          {notif?.telegram_configured ? (
+          {notif?.telegram_configured && can("owner") ? (
             <button type="button" onClick={sendTelegram} disabled={send.isPending}
               className="rounded-xl border border-line bg-surface px-[18px] py-[11px] text-sm font-bold text-text hover:bg-surface2 disabled:opacity-60">
               {send.isPending ? s.report.telegramSending : s.report.telegramSend}

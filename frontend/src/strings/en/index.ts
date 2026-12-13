@@ -1,4 +1,6 @@
+import { admin } from "./admin";
 import { assistant } from "./assistant";
+import { auth } from "./auth";
 import { closing } from "./closing";
 import { common } from "./common";
 import { credit } from "./credit";
@@ -10,5 +12,5 @@ import { palette } from "./palette";
 import { report } from "./report";
 import { stock } from "./stock";
 
-export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues };
+export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin };
 export type Strings = typeof en;

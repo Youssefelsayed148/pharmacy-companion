@@ -9,7 +9,8 @@ import type { Tone } from "../components/StatusChip";
 import { money, pct, shortDate, weekdayInitial } from "../lib/format";
 import { tomorrowIso, useAlertAction, useAlerts, useCredit, useDues, useKpiHistory, useOrders, useSales, useSettings, useSummary } from "../lib/queries";
 import { Link } from "react-router-dom";
-import { MONEY_NAV } from "../components/AppShell";
+import { moneyNav } from "../components/navItems";
+import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import { s } from "../strings";
 
@@ -23,9 +24,12 @@ export function Home() {
   const { data: summary, isError: sumErr } = useSummary();
   const { data: sales } = useSales();
   const { data: kpi } = useKpiHistory();
-  const { data: orders } = useOrders();
-  const { data: dues } = useDues();
-  const { data: creditData } = useCredit();
+  // Orders, dues and credit are for pharmacists and owners: a cashier's Home does not ask for them.
+  const { can } = useAuth();
+  const money_ = can("pharmacist");
+  const { data: orders } = useOrders(money_);
+  const { data: dues } = useDues(money_);
+  const { data: creditData } = useCredit(money_);
   const { data: top } = useAlerts({ kind: "expiry", limit: 3 });
   const act = useAlertAction();
   const cur = settings?.currency ?? null;
@@ -49,7 +53,7 @@ export function Home() {
         title={s.home.soonTitle(h["30"].batches)} why={s.home.soonWhy(money(h["30"].value_at_risk, c), money(h["30"].likely_unsold_value, c))}
         actions={[{ label: s.home.soonAction, primary: true, onClick: () => nav("/expiry?tab=30") }]} />,
     });
-    if (summary.items_below_minimum > 0) {
+    if (money_ && summary.items_below_minimum > 0) {
       const total = (orders ?? []).reduce((a, g) => a + Number(g.est_total), 0);
       list.push({
         key: "order", impact: total,
@@ -77,7 +81,7 @@ export function Home() {
         actions={[{ label: s.home.creditAction, primary: true, onClick: () => nav("/credit") }]} />,
     });
     return list.sort((a, b) => b.impact - a.impact);
-  }, [summary, orders, dues, creditData, nav]);
+  }, [summary, orders, dues, creditData, nav, money_]);
 
   const batchCards = (top ?? []).map((a) => {
     const p = a.payload as { days_left: number; quantity: number; likely_unsold_units: number; batch_no: string | null; item_name?: string };
@@ -121,8 +125,8 @@ export function Home() {
           delta={change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.map((d) => Number(d.total))} sparkLabel={s.home.spark(s.home.kpiSales)} />
         <KpiCard label={s.home.kpiExpiring} value={money(expTotal, cur)} tone="warn" onClick={() => nav("/expiry")}
           delta={s.home.kpiExpiringDelta(expBatches)} series={hist(kpi?.expiring_value)} sparkLabel={s.home.spark(s.home.kpiExpiring)} />
-        <KpiCard label={s.home.kpiBelowMin} value={String(summary?.items_below_minimum ?? 0)} tone="danger" onClick={() => nav("/orders")}
-          delta={s.home.kpiBelowMinDelta((orders ?? []).length)} series={hist(kpi?.items_below_minimum)} sparkLabel={s.home.spark(s.home.kpiBelowMin)} />
+        <KpiCard label={s.home.kpiBelowMin} value={String(summary?.items_below_minimum ?? 0)} tone="danger" onClick={() => nav(money_ ? "/orders" : "/stock")}
+          delta={money_ ? s.home.kpiBelowMinDelta((orders ?? []).length) : s.home.kpiBelowMinCashier} series={hist(kpi?.items_below_minimum)} sparkLabel={s.home.spark(s.home.kpiBelowMin)} />
         <KpiCard label={s.home.kpiDead} value={money(summary?.dead_stock.value, cur)} tone="neutral" onClick={() => nav("/stock?tab=dead")}
           delta={s.home.kpiDeadDelta(summary?.dead_stock.items ?? 0)} series={hist(kpi?.dead_stock_value)} sparkLabel={s.home.spark(s.home.kpiDead)} />
       </section>
@@ -169,7 +173,7 @@ export function Home() {
       <nav aria-label={s.moreTitle} className="rounded-[18px] border border-line bg-surface p-5 shadow-card md:hidden">
         <h2 className="text-base font-bold">{s.moreTitle}</h2>
         <ul className="mt-2 divide-y divide-line">
-          {[{ to: "/stock", label: s.nav.stock }, { to: "/report", label: s.nav.report }, ...MONEY_NAV].map((n) => (
+          {[{ to: "/stock", label: s.nav.stock, min: "cashier" as const }, { to: "/report", label: s.nav.report, min: "pharmacist" as const }, ...moneyNav()].filter((n) => can(n.min)).map((n) => (
             <li key={n.to}><Link to={n.to} className="flex min-h-11 items-center py-2.5 text-[15px] font-semibold text-brand">{n.label}</Link></li>
           ))}
         </ul>

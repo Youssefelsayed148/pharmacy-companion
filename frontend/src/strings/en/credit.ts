@@ -36,7 +36,6 @@ export const credit = {
   amount: "Amount",
   date: "Date",
   note: "Note (optional)",
-  yourName: "Your name",
   saveEntry: "Save",
   entrySaved: "Saved.",
   entryFailed: "Could not save. Check the amount and try again.",

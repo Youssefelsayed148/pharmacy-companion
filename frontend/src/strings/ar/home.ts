@@ -15,6 +15,7 @@ export const home: Strings["home"] = {
   vsLastWeek: (p: string) => `${p} عن الأسبوع الماضي`,
   noLastWeek: "لا بيانات للأسبوع الماضي",
   kpiExpiringDelta: (n: number) => batches(n),
+  kpiBelowMinCashier: "أصناف تحت حدها الأدنى",
   kpiBelowMinDelta: (n: number) => suppliers(n),
   kpiDeadDelta: (n: number) => items(n),
   spark: (label: string) => `${label}، الاتجاه`,

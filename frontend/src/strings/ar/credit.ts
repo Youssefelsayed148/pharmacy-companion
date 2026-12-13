@@ -39,7 +39,6 @@ export const credit: Strings["credit"] = {
   amount: "المبلغ",
   date: "التاريخ",
   note: "ملاحظة (اختياري)",
-  yourName: "اسمك",
   saveEntry: "حفظ",
   entrySaved: "تم الحفظ.",
   entryFailed: "تعذّر الحفظ. راجع المبلغ وحاول مرة أخرى.",

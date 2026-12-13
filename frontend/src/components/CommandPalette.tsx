@@ -2,13 +2,17 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { useEffect, useState } from "react";
 import { useSearch } from "../lib/queries";
+import { useAuth } from "../lib/auth";
 import { s } from "../strings";
+import { moneyNav, type NavItem } from "./navItems";
 
-const GO = [
-  { to: "/", label: s.nav.home }, { to: "/expiry", label: s.nav.expiry }, { to: "/orders", label: s.nav.orders },
-  { to: "/stock", label: s.nav.stock }, { to: "/report", label: s.nav.report },
-  { to: "/closing", label: s.nav.closing }, { to: "/credit", label: s.nav.credit }, { to: "/dues", label: s.nav.dues },
+const goList = (): NavItem[] => [
+  { to: "/", key: "home", label: s.nav.home, min: "cashier" }, { to: "/expiry", key: "expiry", label: s.nav.expiry, min: "cashier" },
+  { to: "/orders", key: "orders", label: s.nav.orders, min: "pharmacist" }, { to: "/stock", key: "stock", label: s.nav.stock, min: "cashier" },
+  { to: "/report", key: "report", label: s.nav.report, min: "pharmacist" }, ...moneyNav(),
+  { to: "/admin", key: "admin", label: s.nav.admin, min: "owner" },
 ];
+
 
 /** Command palette (Ctrl+K). Esc closes it. Searches items, batches and suppliers in the backend. */
 export function CommandPalette({ open, onOpenChange, onGo }: { open: boolean; onOpenChange: (o: boolean) => void; onGo: (to: string) => void }) {
@@ -17,7 +21,8 @@ export function CommandPalette({ open, onOpenChange, onGo }: { open: boolean; on
   useEffect(() => { const t = setTimeout(() => setDebounced(q), 200); return () => clearTimeout(t); }, [q]);
   useEffect(() => { if (!open) setQ(""); }, [open]);
   const { data } = useSearch(debounced);
-  const nav = GO.filter((g) => g.label.toLowerCase().includes(q.trim().toLowerCase()));
+  const { can } = useAuth();
+  const nav = goList().filter((g) => can(g.min)).filter((g) => g.label.toLowerCase().includes(q.trim().toLowerCase()));
   const row = "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-sm data-[selected=true]:bg-brand-soft data-[selected=true]:text-brand";
   const group = "px-1 py-1 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted";
   return (

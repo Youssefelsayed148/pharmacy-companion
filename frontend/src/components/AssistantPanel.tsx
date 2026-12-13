@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { useAsk, useChat, useNotificationStatus, useSettings } from "../lib/queries";
 import type { AssistantKind, ChatTurn } from "../lib/types";
 import { s } from "../strings";
@@ -19,7 +20,9 @@ function matchKind(text: string): AssistantKind | null {
 
 export function AssistantPanel({ className = "" }: { className?: string }) {
   const { data: status } = useNotificationStatus();
-  const aiOn = status?.ai_enabled === true;
+  const { can } = useAuth();
+  // Free-text questions are for pharmacists and owners; the fixed buttons stay for everyone.
+  const aiOn = status?.ai_enabled === true && can("pharmacist");
   const [msgs, setMsgs] = useState<Msg[]>([{ id: 0, from: "bot", text: s.assistant.welcome, plain: true }]);
   const [text, setText] = useState("");
   const ask = useAsk();

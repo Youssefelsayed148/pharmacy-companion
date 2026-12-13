@@ -4,12 +4,13 @@ import { Drawer } from "../components/Drawer";
 import { Card, ErrorBox, Field, ghostBtn, primaryBtn, VoidButton } from "../components/Field";
 import { StatusChip } from "../components/StatusChip";
 import { money, shortDate, todayIso } from "../lib/format";
-import { getActor, setActor, useDues, useFinancePost, useSearch, useSettings, useSupplierDues, useUnbilled } from "../lib/queries";
+import { useDues, useFinancePost, useSearch, useSettings, useSupplierDues, useUnbilled } from "../lib/queries";
+import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import type { DuesInvoice, DuesPayment, DuesSupplier } from "../lib/types";
 import { s } from "../strings";
 
-interface InvoiceBody { supplier_source_id: string; amount: string; invoice_no: string | null; invoice_date: string; due_date: string | null; purchase_no: string | null; note: string | null; actor: string | null }
+interface InvoiceBody { supplier_source_id: string; amount: string; invoice_no: string | null; invoice_date: string; due_date: string | null; purchase_no: string | null; note: string | null}
 
 function SupplierPicker({ value, onChange }: { value: { id: string; name: string } | null; onChange: (v: { id: string; name: string } | null) => void }) {
   const [q, setQ] = useState("");
@@ -49,7 +50,7 @@ function InvoiceForm({ fixedSupplier, onDone }: { fixedSupplier?: { id: string; 
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(fixedSupplier ?? null);
   const [amount, setAmount] = useState(""); const [invoiceNo, setInvoiceNo] = useState("");
   const [invDate, setInvDate] = useState(todayIso()); const [dueDate, setDueDate] = useState(""); const [note, setNote] = useState("");
-  const [actor, setActorState] = useState(getActor());
+ 
   const add = useFinancePost<InvoiceBody>("/dues/invoices");
   // A purchase number can repeat across suppliers, so a purchase is identified by supplier + number.
   const pKey = (p: { supplier_source_id: string; purchase_no: string }) => `${p.supplier_source_id}|${p.purchase_no}`;
@@ -63,9 +64,8 @@ function InvoiceForm({ fixedSupplier, onDone }: { fixedSupplier?: { id: string; 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!supplierId) return;
-    setActor(actor);
     add.mutate({ supplier_source_id: supplierId, amount, invoice_no: invoiceNo || null, invoice_date: invDate, due_date: dueDate || null,
-      purchase_no: mode === "purchase" ? chosen?.purchase_no ?? null : null, note: note || null, actor: actor || null },
+      purchase_no: mode === "purchase" ? chosen?.purchase_no ?? null : null, note: note || null },
       { onSuccess: () => { toast(s.dues.invoiceSaved); onDone(); }, onError: () => toast(s.dues.invoiceFailed) });
   };
   return (
@@ -96,7 +96,6 @@ function InvoiceForm({ fixedSupplier, onDone }: { fixedSupplier?: { id: string; 
       <Field id="inv-date" label={s.dues.invoiceDate} type="date" required value={invDate} onChange={(e) => setInvDate(e.target.value)} />
       <Field id="inv-due" label={s.dues.dueDate} hint={s.dues.dueDateHint} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       <Field id="inv-note" label={s.dues.note} value={note} onChange={(e) => setNote(e.target.value)} />
-      <Field id="inv-actor" label={s.dues.yourName} value={actor} onChange={(e) => setActorState(e.target.value)} autoComplete="off" />
       {!supplierId ? <p className="text-sm text-muted sm:col-span-2">{s.dues.chooseSupplierFirst}</p> : null}
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={add.isPending || !supplierId || !amount} className={primaryBtn}>{add.isPending ? s.dues.saving : s.dues.save}</button>
@@ -108,12 +107,11 @@ function InvoiceForm({ fixedSupplier, onDone }: { fixedSupplier?: { id: string; 
 
 function PaymentForm({ supplierId, onDone }: { supplierId: string; onDone: () => void }) {
   const toast = useToast();
-  const [amount, setAmount] = useState(""); const [date, setDate] = useState(todayIso()); const [note, setNote] = useState(""); const [actor, setActorState] = useState(getActor());
-  const add = useFinancePost<{ supplier_source_id: string; amount: string; paid_date: string; note: string | null; actor: string | null }>("/dues/payments");
+  const [amount, setAmount] = useState(""); const [date, setDate] = useState(todayIso()); const [note, setNote] = useState("");
+  const add = useFinancePost<{ supplier_source_id: string; amount: string; paid_date: string; note: string | null}>("/dues/payments");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setActor(actor);
-    add.mutate({ supplier_source_id: supplierId, amount, paid_date: date, note: note || null, actor: actor || null }, { onSuccess: () => { toast(s.dues.paymentSaved); onDone(); }, onError: () => toast(s.dues.paymentFailed) });
+    add.mutate({ supplier_source_id: supplierId, amount, paid_date: date, note: note || null }, { onSuccess: () => { toast(s.dues.paymentSaved); onDone(); }, onError: () => toast(s.dues.paymentFailed) });
   };
   return (
     <form onSubmit={submit} aria-label={s.dues.paymentTitle} className="mt-3 grid gap-3 rounded-xl bg-surface2 p-4 sm:grid-cols-2">
@@ -121,7 +119,6 @@ function PaymentForm({ supplierId, onDone }: { supplierId: string; onDone: () =>
       <Field id="pay-amount" label={s.dues.amount} type="number" inputMode="decimal" min="0.01" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
       <Field id="pay-date" label={s.dues.paidDate} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
       <Field id="pay-note" label={s.dues.note} value={note} onChange={(e) => setNote(e.target.value)} />
-      <Field id="pay-actor" label={s.dues.yourName} value={actor} onChange={(e) => setActorState(e.target.value)} autoComplete="off" />
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={add.isPending || !amount} className={primaryBtn}>{s.dues.savePayment}</button>
         <button type="button" onClick={onDone} className={ghostBtn}>{s.dues.cancel}</button>
@@ -131,12 +128,13 @@ function PaymentForm({ supplierId, onDone }: { supplierId: string; onDone: () =>
 }
 
 function VoidRow({ voided, label, onVoid, children }: { voided: boolean; label: string; onVoid: () => void; children: React.ReactNode }) {
+  const { can } = useAuth(); // voiding is owner-only
   const [confirming, setConfirming] = useState(false);
   return (
     <li className="py-3">
       <div className={voided ? "text-muted line-through" : ""}>{children}</div>
       <div className="mt-1.5">
-        {voided ? <StatusChip>{s.dues.voided}</StatusChip> : (
+        {voided ? <StatusChip>{s.dues.voided}</StatusChip> : !can("owner") ? null : (
           <VoidButton label={label} ask={s.dues.voidAsk} yes={s.dues.voidYes} keep={s.dues.voidKeep} voidText={s.dues.void} pending={false} confirming={confirming}
             setConfirming={setConfirming} onConfirm={() => { onVoid(); setConfirming(false); }} />
         )}
