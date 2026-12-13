@@ -27,23 +27,25 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
   const noCost = group.lines.length - costed.length;
   const openItem = (id: string) => setParams((prev) => { const n = new URLSearchParams(prev); n.set("item", id); return n; });
 
-  const approve = async () => {
+  const approve = async (format: "csv" | "xlsx") => {
     setPending(true);
     try {
-      const res = await fetch(apiUrl("/orders/approve"), {
+      const res = await fetch(apiUrl(`/orders/approve?format=${format}`), {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           supplier_source_id: group.supplier_source_id,
           lines: group.lines.map((l) => ({ item_source_id: l.item_source_id, item_name: l.item_name, qty: qty(l), est_unit_cost: l.est_unit_cost })),
-          actor: null,
         }),
       });
+      if (res.status === 401) window.dispatchEvent(new Event("companion:unauthorized"));
+      if (res.status === 403) window.dispatchEvent(new Event("companion:forbidden"));
       if (!res.ok) throw new Error(String(res.status));
       const draftId = res.headers.get("X-Order-Draft-Id");
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
-      a.download = s.orders.csvName(name, new Date().toISOString().slice(0, 10));
+      const fileName = s.orders.csvName(name, new Date().toISOString().slice(0, 10));
+      a.download = format === "xlsx" ? fileName.replace(/\.csv$/, ".xlsx") : fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -106,10 +108,16 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
           <div className="text-xl font-extrabold tabular-nums">{money(total, currency)}</div>
           {noCost > 0 ? <p className="mt-0.5 text-xs text-muted">{s.orders.excluded(noCost)}</p> : null}
         </div>
-        <button type="button" onClick={approve} disabled={pending || !anyQty} aria-label={s.orders.approveLabel(name)}
-          className="rounded-xl border-0 bg-brand px-[18px] py-3 text-sm font-bold text-onbrand shadow-card disabled:opacity-60">
-          {pending ? s.orders.approving : s.orders.approve}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => approve("csv")} disabled={pending || !anyQty} aria-label={s.orders.approveLabel(name)}
+            className="rounded-xl border-0 bg-brand px-[18px] py-3 text-sm font-bold text-onbrand shadow-card disabled:opacity-60">
+            {pending ? s.orders.approving : s.orders.approve}
+          </button>
+          <button type="button" onClick={() => approve("xlsx")} disabled={pending || !anyQty} aria-label={s.orders.approveXlsxLabel(name)}
+            className="rounded-xl border border-line bg-surface px-[18px] py-3 text-sm font-bold text-text hover:bg-surface2 disabled:opacity-60">
+            {s.orders.approveXlsx}
+          </button>
+        </div>
       </div>
     </section>
   );
@@ -128,6 +136,7 @@ export function Orders() {
       <div>
         <h1 className="text-[28px] font-extrabold tracking-tight">{s.orders.title}</h1>
         <p className="mt-1.5 text-[15px] text-muted">{s.orders.subtitle}</p>
+        <a href={apiUrl("/orders/export.xlsx")} download className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-brand hover:bg-surface2">{s.orders.downloadXlsx}</a>
       </div>
       {isError ? (
         <div role="alert" className="rounded-xl bg-danger-bg p-4 text-danger">
