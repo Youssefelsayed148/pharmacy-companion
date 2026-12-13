@@ -55,7 +55,10 @@ def run_backup(database_url: str | None = None, backups_dir: str | None = None, 
         for old in sorted(folder.glob(f"{PREFIX}*.dump"))[:-keep] if keep > 0 else []:
             old.unlink()
     except Exception as exc:
-        path.unlink(missing_ok=True)
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass  # e.g. the folder itself is unusable; the failure below must still be recorded
         with sf() as s:
             r = s.get(BackupRun, run_id)
             r.status, r.finished_at, r.error = "failed", datetime.now(timezone.utc), f"{type(exc).__name__}: {exc}"[:2000]

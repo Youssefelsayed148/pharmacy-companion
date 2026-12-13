@@ -220,3 +220,13 @@ def test_failed_backup_is_logged_and_visible(companion, tmp_path):
     assert st["state"] == "failing" and "does_not_exist" in st["last_error"]
     with companion() as s:
         assert s.scalars(select(BackupRun)).one().status == "failed"
+
+
+def test_unusable_backup_folder_is_recorded_as_failed_not_left_running(companion, tmp_path):
+    blocker = tmp_path / "a-regular-file"
+    blocker.write_text("x")
+    with pytest.raises(Exception):
+        backup.run_backup(os.environ["TEST_DATABASE_URL"], str(blocker / "backups"))
+    with companion() as s:
+        assert s.scalars(select(BackupRun)).one().status == "failed"
+    assert backup.status()["state"] == "failing"

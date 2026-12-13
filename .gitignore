@@ -20,3 +20,4 @@ backups/
 
 # Generated daily reports
 reports/
+frontend/tsconfig.tsbuildinfo

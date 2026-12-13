@@ -66,6 +66,13 @@ Both are off until configured in `.env` (placeholders in `.env.example`).
 - Invoice reading from photos is NOT built (waits for the owner's written agreement).
 See `docs/REPORT_PHASE_5.md`.
 
+## Login, roles, backups (Phase 6)
+Everything except `/health` needs a login. Roles: cashier (Home, Expiry, Stock, Closing), pharmacist (also Orders, Credit, Supplier dues, Report), owner (also voids, Settings, Users, Activity log, Backups, Telegram). The recorded actor is always the logged-in user. The first owner is created on the command line, with no default password:
+```bash
+docker compose run --rm -it backend python -m app.auth create-owner OWNER_NAME
+```
+`AUTH_REQUIRED=false` is for local development only. A nightly backup (03:00) writes a `pg_dump` copy into the `backups` volume; failures show as a banner and in Admin. Restore into a new, empty database: `python -m app.backup restore FILE DATABASE_URL`. Orders export to CSV or Excel. Install, phone access, day-one tests and restore steps are in `docs/PILOT.md`; `scripts/verify_compose.sh` checks the Docker stack (never run yet). See `docs/REPORT_PHASE_6.md`.
+
 ## Tests
 They use real databases (no mocks). Needs a PostgreSQL where you may create databases `companion_test` and `fake_legacy_test`:
 ```bash

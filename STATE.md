@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of Phase 5 session)
+Last updated: 2026-12-11 (end of Phase 6 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -35,17 +35,18 @@ Last updated: 2026-12-11 (end of Phase 5 session)
 - [x] Phase 3 (steps 7 to 10), dashboard: backend additions (migration 0005: `kpi_snapshot`, `order_draft`, `report_run`; endpoints for settings, sales, KPIs, stock, search, assistant, reports, SSE events, order approval; daily PDF with ReportLab, job at 21:00; documented in `docs/API.md`); frontend (Vite, React, TypeScript, Tailwind v4 on the theme variables, Radix plus cmdk, Recharts): Home, Expiry, Orders, Stock, Daily report, assistant, item drawer, Ctrl+K palette, light/dark, phone layout, PWA, nginx `frontend` service in Compose. 11 backend tests pass. Axe-core clean on 6 routes x light/dark x desktop/phone; 19 browser behavior checks pass. Report: `docs/REPORT_PHASE_3.md`.
 - [x] Phase 4, money screens (migrations 0006 and 0007, with downgrades): shift closing with a blind cash count, customer credit with ageing (payments applied to the oldest charges first), supplier dues (payments to the earliest-due invoice first; invoices can come from a synced purchase). Screens Closing, Credit, Supplier dues, two Home insight cards, nav entries (phone: "More screens" on Home). 19 backend tests pass (8 new in `tests/test_finance.py`); axe-core clean on 38 states; 36 browser checks pass. Report: `docs/REPORT_PHASE_4.md`.
 - [x] Phase 5 (approved scope: Telegram and free-text questions; invoice reading deliberately NOT built): Telegram daily summary and PDF (scheduler, manual endpoint, button on the Report screen, `notification_log`); free-text assistant in Arabic and English through the official Anthropic SDK with seven fixed read-only tools, off by default (`AI_ENABLED`), every question in `assistant_run`; Arabic UI with right-to-left layout and a language switch (migration 0008). 27 backend tests pass (8 new, using local fake Telegram and model servers); axe-core clean on 80 states; behavior checks pass against the fakes. Report: `docs/REPORT_PHASE_5.md`.
+- [x] Phase 6, pilot readiness (migration 0009): login with argon2 passwords and server-side sessions (lockout after 5 failures), roles cashier/pharmacist/owner enforced on every route, actor taken from the login, append-only activity log, Admin screen (Users, Activity, Backups, Settings), nightly `pg_dump` backups with retention, failure banner and a restore tool, Excel export for orders, `docs/PILOT.md`, `scripts/verify_compose.sh`. 42 backend tests pass (15 new in `tests/test_security.py`, real pg_dump/pg_restore); axe-core clean on 160 states; 38 browser checks pass. Report: `docs/REPORT_PHASE_6.md`.
 
 ## In progress
-- [ ] Nothing. Phases 1 to 5 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
+- [ ] Nothing. Phases 1 to 6 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
 
 ## Next
 1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
-1b. Decide with the owner: cash expected figure depends on the cashier typing the card/non-cash total (legacy has no payment type yet); roles (cashier vs owner) do not exist
-2. Run `docker compose up --build` on a machine with Docker (never run yet: db, legacy_db, backend, frontend, reports volume)
+1b. Decide with the owner: the expected cash depends on the cashier typing the card/non-cash total (legacy has no payment type yet); the role split; how long to keep backups and data
+2. Run `scripts/verify_compose.sh` on a machine with Docker (never run: db, legacy_db, backend, frontend, volumes, the trixie base image with pg_dump 17, nginx)
 3. Test the discovery script on a normal PC before the visit
 4. Owner inputs: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window (90), currency, daily target, owner and pharmacy names
-5. Later, not started: invoice reading from photos with staff approval (needs the owner's written agreement), Excel export, login and roles
+5. Later, not started: invoice reading from photos with staff approval (needs the owner's written agreement), per-user login limits beyond the lockout, off-site backup copies
 6. Review the Arabic text with a native speaker; try Telegram and the assistant once with a real bot token and API key (never reached from the build container)
 
 ## Blocked or waiting on the pharmacy visit
@@ -62,14 +63,14 @@ Last updated: 2026-12-11 (end of Phase 5 session)
 - The fake data has 0 dead-stock items, so dead-stock screens were not seen with data.
 - Payment split on the report shows "not available yet" (not in the legacy model).
 - Non-sales KPI sparklines are empty until `kpi_snapshot` rows accumulate.
-- Theme is stored per browser. No login or roles (`actor` is free text). No Arabic yet (structure ready).
+- Theme is stored per browser.
 - Expiry batch list shows up to 200 rows per tab. The sync banner shows raw error text.
 - The build warns about a chunk over 500 kB.
 
 ## Known limits (Phase 4)
 - Docker untested. Shift times assume the backend and database share a timezone.
 - Non-cash total is typed by the cashier at close; once the real legacy payment data is known it can be read from sync.
-- No login or roles: `actor` is free text, and anyone can void an entry (voids keep the row).
+- Voids are owner-only and keep the row.
 - The 91+ day ageing bucket is covered by a unit-level check only, not in the browser. A backend restart in the middle of a shift was not tested.
 - Phone navigation: four bottom tabs, other screens through "More screens" on Home and the palette; the whole phone flow was not tested end to end.
 
@@ -78,6 +79,14 @@ Last updated: 2026-12-11 (end of Phase 5 session)
 - The assistant sends the pharmacy's figures (item names, totals, supplier dues) to the model service when switched on. Customer names are never sent. Keep it off until the owner agrees.
 - Switching language remounts the screens, so an open chat is cleared. Arabic text is an unreviewed draft. The palette and the phone "More screens" list were not checked in Arabic.
 - No per-user limit or cost cap on assistant questions; tokens are logged in `assistant_run`.
+
+## Known limits (Phase 6)
+- Docker, Compose, nginx and the backup tool inside the container (Debian 13 base, pg_dump 17 against the postgres:16 server) were never run. Backups were tested with the local pg_dump and pg_restore only.
+- Backups stay on the same PC unless copied by hand; no off-site copy, no encryption of the dump files (mode 600 only; disk encryption is the plan, see PILOT.md).
+- Sessions last 12 hours (`SESSION_HOURS`) and there is no password-reset email: the owner resets passwords. The login lockout is per username, not per address.
+- CSRF protection relies on SameSite=Lax cookies and JSON bodies; there is no separate token.
+- Roles are fixed (three), not editable. The cashier can see the fixed-question assistant answers, including order totals.
+- Arabic wording for the new screens is a first draft. On phone the Users table scrolls sideways.
 
 ## Notes for the next session
 - Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).
