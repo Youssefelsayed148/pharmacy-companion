@@ -58,6 +58,14 @@ See `docs/REPORT_PHASE_3.md` for what exists, how it was checked, and known limi
 ## Money screens (Phase 4)
 Closing (blind cash count per shift), Credit (customer balances with ageing), and Supplier dues (due and overdue, invoices and payments). All of it is typed into the companion; nothing is written to the legacy database, and mistakes are corrected by voiding an entry, not deleting it. During an open shift no endpoint reveals the expected cash; it is computed only when the count is submitted. Endpoints are in `docs/API.md` ("Phase 4"). See `docs/REPORT_PHASE_4.md`.
 
+## Telegram and the free-text assistant (Phase 5, optional)
+Both are off until configured in `.env` (placeholders in `.env.example`).
+- **Telegram:** set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. The daily summary and PDF are sent after the daily report; the Report screen has a "Send to Telegram" button. Sends are logged in `notification_log`.
+- **Free-text questions (Arabic or English):** set `AI_ENABLED=true` and `ANTHROPIC_API_KEY`. The model can only call seven fixed read-only functions (no SQL, no writes, customers as totals without names), and every question is logged in `assistant_run`. Real pharmacy figures are sent to the model service only when you switch this on; keep it off until the owner agrees.
+- **Arabic UI:** language switch in the top bar (right-to-left). The Arabic text is a first draft that needs review by a native speaker.
+- Invoice reading from photos is NOT built (waits for the owner's written agreement).
+See `docs/REPORT_PHASE_5.md`.
+
 ## Tests
 They use real databases (no mocks). Needs a PostgreSQL where you may create databases `companion_test` and `fake_legacy_test`:
 ```bash

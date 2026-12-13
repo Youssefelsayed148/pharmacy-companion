@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of Phase 4 session)
+Last updated: 2026-12-11 (end of Phase 5 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -34,9 +34,10 @@ Last updated: 2026-12-11 (end of Phase 4 session)
 - [x] Report for Phases 1 and 2: `docs/REPORT_PHASE_1_2.md`
 - [x] Phase 3 (steps 7 to 10), dashboard: backend additions (migration 0005: `kpi_snapshot`, `order_draft`, `report_run`; endpoints for settings, sales, KPIs, stock, search, assistant, reports, SSE events, order approval; daily PDF with ReportLab, job at 21:00; documented in `docs/API.md`); frontend (Vite, React, TypeScript, Tailwind v4 on the theme variables, Radix plus cmdk, Recharts): Home, Expiry, Orders, Stock, Daily report, assistant, item drawer, Ctrl+K palette, light/dark, phone layout, PWA, nginx `frontend` service in Compose. 11 backend tests pass. Axe-core clean on 6 routes x light/dark x desktop/phone; 19 browser behavior checks pass. Report: `docs/REPORT_PHASE_3.md`.
 - [x] Phase 4, money screens (migrations 0006 and 0007, with downgrades): shift closing with a blind cash count, customer credit with ageing (payments applied to the oldest charges first), supplier dues (payments to the earliest-due invoice first; invoices can come from a synced purchase). Screens Closing, Credit, Supplier dues, two Home insight cards, nav entries (phone: "More screens" on Home). 19 backend tests pass (8 new in `tests/test_finance.py`); axe-core clean on 38 states; 36 browser checks pass. Report: `docs/REPORT_PHASE_4.md`.
+- [x] Phase 5 (approved scope: Telegram and free-text questions; invoice reading deliberately NOT built): Telegram daily summary and PDF (scheduler, manual endpoint, button on the Report screen, `notification_log`); free-text assistant in Arabic and English through the official Anthropic SDK with seven fixed read-only tools, off by default (`AI_ENABLED`), every question in `assistant_run`; Arabic UI with right-to-left layout and a language switch (migration 0008). 27 backend tests pass (8 new, using local fake Telegram and model servers); axe-core clean on 80 states; behavior checks pass against the fakes. Report: `docs/REPORT_PHASE_5.md`.
 
 ## In progress
-- [ ] Nothing. Phases 1 to 4 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
+- [ ] Nothing. Phases 1 to 5 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
 
 ## Next
 1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
@@ -44,7 +45,8 @@ Last updated: 2026-12-11 (end of Phase 4 session)
 2. Run `docker compose up --build` on a machine with Docker (never run yet: db, legacy_db, backend, frontend, reports volume)
 3. Test the discovery script on a normal PC before the visit
 4. Owner inputs: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window (90), currency, daily target, owner and pharmacy names
-5. Later, not started: Telegram, invoice reading from photos, Arabic strings, Excel export, login and roles
+5. Later, not started: invoice reading from photos with staff approval (needs the owner's written agreement), Excel export, login and roles
+6. Review the Arabic text with a native speaker; try Telegram and the assistant once with a real bot token and API key (never reached from the build container)
 
 ## Blocked or waiting on the pharmacy visit
 - Database engine, version and name
@@ -70,6 +72,12 @@ Last updated: 2026-12-11 (end of Phase 4 session)
 - No login or roles: `actor` is free text, and anyone can void an entry (voids keep the row).
 - The 91+ day ageing bucket is covered by a unit-level check only, not in the browser. A backend restart in the middle of a shift was not tested.
 - Phone navigation: four bottom tabs, other screens through "More screens" on Home and the palette; the whole phone flow was not tested end to end.
+
+## Known limits (Phase 5)
+- Telegram and the model service were only tested against local fakes: no real delivery and no real model answer was seen.
+- The assistant sends the pharmacy's figures (item names, totals, supplier dues) to the model service when switched on. Customer names are never sent. Keep it off until the owner agrees.
+- Switching language remounts the screens, so an open chat is cleared. Arabic text is an unreviewed draft. The palette and the phone "More screens" list were not checked in Arabic.
+- No per-user limit or cost cap on assistant questions; tokens are logged in `assistant_run`.
 
 ## Notes for the next session
 - Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).
