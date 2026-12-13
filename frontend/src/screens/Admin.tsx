@@ -138,7 +138,7 @@ function UsersTab() {
   const { data, isError, refetch } = useUsers();
   const { user } = useAuth();
   return (
-    <Card label={s.admin.usersTitle}>
+    <Card>
       <h2 className="text-lg font-bold">{s.admin.usersTitle}</h2>
       <p className="mt-1 text-sm text-muted">{s.admin.usersIntro}</p>
       {isError ? <div className="mt-3"><ErrorBox message={s.admin.error} onRetry={() => refetch()} retryLabel={s.admin.retry} /></div> : !data ? <div className="mt-3"><Loading /></div> : (
@@ -168,7 +168,7 @@ function ActivityTab() {
   const { data, isError, refetch } = useActivity(action);
   const label = (a: string) => s.admin.actions[a] ?? a;
   return (
-    <Card label={s.admin.activityTitle}>
+    <Card>
       <h2 className="text-lg font-bold">{s.admin.activityTitle}</h2>
       <p className="mt-1 text-sm text-muted">{s.admin.activityIntro}</p>
       <div className="mt-3 flex flex-col gap-1.5 sm:max-w-xs">
@@ -224,7 +224,7 @@ function BackupsTab() {
     });
   };
   return (
-    <Card label={s.admin.backupsTitle}>
+    <Card>
       <h2 className="text-lg font-bold">{s.admin.backupsTitle}</h2>
       <p className="mt-1 text-sm text-muted">{s.admin.backupsIntro}</p>
       {isError ? <div className="mt-3"><ErrorBox message={s.admin.error} onRetry={() => refetch()} retryLabel={s.admin.retry} /></div> : !st ? <div className="mt-3"><Loading /></div> : (
@@ -300,7 +300,7 @@ function SettingsTab() {
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
   return (
-    <Card label={s.admin.settingsTitle}>
+    <Card>
       <h2 className="text-lg font-bold">{s.admin.settingsTitle}</h2>
       <p className="mt-1 text-sm text-muted">{s.admin.settingsIntro}</p>
       {isError ? <div className="mt-3"><ErrorBox message={s.admin.error} onRetry={() => refetch()} retryLabel={s.admin.retry} /></div> : !data ? <div className="mt-3"><Loading /></div> : (
