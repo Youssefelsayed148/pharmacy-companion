@@ -125,3 +125,8 @@ export interface DuesInvoice { id: number; invoice_no: string | null; invoice_da
 export interface DuesPayment { id: number; paid_date: string; amount: Money; note: string | null; voided: boolean }
 export interface DuesSupplierDetail { supplier_source_id: string; supplier_name: string; due: Money; overdue: Money; credit_left: Money; invoices: DuesInvoice[]; payments: DuesPayment[] }
 export interface UnbilledPurchase { purchase_no: string; supplier_source_id: string; supplier_name: string; purchased_on: string; total: Money }
+
+// Phase 5
+export interface NotificationStatus { telegram_configured: boolean; ai_enabled: boolean }
+export interface ChatAnswer { answer: string | null; tools_used: { name: string; input: unknown }[]; refused: boolean }
+export interface ChatTurn { role: "user" | "assistant"; content: string }

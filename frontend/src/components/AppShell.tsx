@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSummary, useSettings } from "../lib/queries";
 import { useTheme } from "../theme/useTheme";
-import { s } from "../strings/en";
+import { getLang, s, setLang } from "../strings";
 import { SyncPill } from "./SyncPill";
 import { SyncBanner } from "./SyncBanner";
 import { CommandPalette } from "./CommandPalette";
@@ -100,6 +100,10 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
       </button>
       <div className="ms-auto flex items-center gap-3">
         <SyncPill />
+        <button type="button" onClick={() => setLang(getLang() === "ar" ? "en" : "ar")} aria-label={s.langSwitchTo} lang={getLang() === "ar" ? "en" : "ar"}
+          className="grid h-10 min-w-10 place-items-center rounded-xl border border-line bg-surface px-2.5 text-sm font-semibold hover:bg-surface2">
+          {s.langTargetName}
+        </button>
         <button type="button" onClick={toggle} aria-label={theme === "dark" ? s.themeToLight : s.themeToDark}
           className="grid size-10 place-items-center rounded-xl border border-line bg-surface hover:bg-surface2">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

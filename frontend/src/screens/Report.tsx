@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { StatusChip, type Tone } from "../components/StatusChip";
-import { apiUrl } from "../lib/api";
+import { ApiError, apiUrl } from "../lib/api";
+import { useToast } from "../lib/toast";
 import { money, pct } from "../lib/format";
-import { useDailyReport } from "../lib/queries";
-import { s } from "../strings/en";
+import { useDailyReport, useNotificationStatus, useSendTelegram } from "../lib/queries";
+import { s } from "../strings";
 
 /** Local calendar date as YYYY-MM-DD (not UTC). */
 function localIso(d: Date): string {
@@ -17,6 +18,17 @@ export function Report() {
   const today = localIso(new Date());
   const [date, setDate] = useState(today);
   const { data, isLoading, isError } = useDailyReport(date);
+  const { data: notif } = useNotificationStatus();
+  const send = useSendTelegram();
+  const toast = useToast();
+  const [tgError, setTgError] = useState<string | null>(null);
+  const sendTelegram = () => {
+    setTgError(null);
+    send.mutate(date, {
+      onSuccess: () => toast(s.report.telegramSent),
+      onError: (e) => setTgError(e instanceof ApiError && e.status === 409 ? s.report.telegramNotConfigured : s.report.telegramFailed(e instanceof ApiError ? e.detail : "")),
+    });
+  };
   const cur = data?.currency ?? null;
   const change = data?.change_pct ?? null;
   const changeTone: Tone = change === null ? "neutral" : change >= 0 ? "ok" : "warn";
@@ -33,9 +45,16 @@ export function Report() {
           </div>
           <a href={apiUrl(`/reports/daily.pdf?date=${date}`)} download
             className="rounded-xl bg-brand px-[18px] py-[11px] text-sm font-bold text-onbrand shadow-card">{s.report.download}</a>
+          {notif?.telegram_configured ? (
+            <button type="button" onClick={sendTelegram} disabled={send.isPending}
+              className="rounded-xl border border-line bg-surface px-[18px] py-[11px] text-sm font-bold text-text hover:bg-surface2 disabled:opacity-60">
+              {send.isPending ? s.report.telegramSending : s.report.telegramSend}
+            </button>
+          ) : null}
         </div>
       </div>
       <p className="-mt-3 text-sm text-muted">{s.report.downloadHint}</p>
+      {tgError ? <p role="alert" className="rounded-xl bg-danger-bg p-4 text-danger">{tgError}</p> : null}
 
       {isError ? <p role="alert" className="rounded-xl bg-danger-bg p-4 text-danger">{s.report.error}</p> : null}
       {isLoading ? <p role="status" className="text-muted">{s.report.loading}</p> : null}

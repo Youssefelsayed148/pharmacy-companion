@@ -3,7 +3,7 @@ import { api, post } from "./api";
 import type {
   Alert, AlertSummary, AssistantAnswer, AssistantKind, ItemDetail, KpiHistory, OrderGroup,
   SalesOverview, SearchResults, Settings, StockList, SyncStatus, DailyReport,
-  CreditCustomerDetail, CreditOverview, DuesOverview, DuesSupplierDetail, Shift, UnbilledPurchase,
+  ChatAnswer, ChatTurn, NotificationStatus, CreditCustomerDetail, CreditOverview, DuesOverview, DuesSupplierDetail, Shift, UnbilledPurchase,
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
@@ -73,3 +73,13 @@ export function useFinancePost<B, R = unknown>(path: string | ((b: B) => string)
 /** The person using this screen, remembered in this browser (free text, there is no login yet). */
 export function getActor(): string { try { return localStorage.getItem("companion.actor") ?? ""; } catch { return ""; } }
 export function setActor(v: string) { try { localStorage.setItem("companion.actor", v); } catch { /* private mode: not remembered */ } }
+
+// Phase 5
+export const useNotificationStatus = () =>
+  useQuery({ queryKey: ["notif-status"], queryFn: () => api<NotificationStatus>("/notifications/status"), staleTime: 60_000 });
+export function useChat() {
+  return useMutation({ mutationFn: (v: { question: string; history: ChatTurn[] }) => post<ChatAnswer>("/assistant/chat", v) });
+}
+export function useSendTelegram() {
+  return useMutation({ mutationFn: (date: string) => post<{ status: string }>(`/notifications/telegram/daily?date=${date}`, {}) });
+}

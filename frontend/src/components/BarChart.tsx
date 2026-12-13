@@ -9,7 +9,8 @@ export function BarChart({ data, caption, height = 140, columnLabel, valueLabel 
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
     <div>
-      <div style={{ height }} aria-hidden="true">
+      {/* Time runs left to right in every language, so the chart stays LTR inside an RTL page. */}
+      <div style={{ height }} dir="ltr" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <RBarChart accessibilityLayer={false} data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <XAxis dataKey="axis" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10, fill: "var(--muted)" }} />
