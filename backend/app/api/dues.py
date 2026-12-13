@@ -2,6 +2,8 @@
 
 Invoices are typed in, or created from a synced purchase (purchase_no). Payments are recorded here.
 Nothing is written to the legacy database."""
+from fastapi import Depends
+from app.auth import CurrentUser, Pharmacist, log_activity, require
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -16,7 +18,7 @@ from app.events import bus
 from app.finance.money import q, supplier_dues
 from app.models import PurchaseLine, Supplier, SupplierInvoice, SupplierPayment
 
-router = APIRouter()
+router = APIRouter(dependencies=[Pharmacist])
 
 
 class InvoiceIn(BaseModel):
@@ -100,11 +102,11 @@ def unbilled_purchases() -> list[dict]:
 
 
 @router.post("/dues/invoices", status_code=201)
-def add_invoice(body: InvoiceIn) -> dict:
+def add_invoice(body: InvoiceIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     with get_session_factory()() as s:
         inv = SupplierInvoice(supplier_source_id=body.supplier_source_id, amount=q(body.amount),
                               invoice_no=body.invoice_no, invoice_date=body.invoice_date or date.today(),
-                              due_date=body.due_date, purchase_no=body.purchase_no, note=body.note, actor=body.actor)
+                              due_date=body.due_date, purchase_no=body.purchase_no, note=body.note, actor=user.username)
         s.add(inv)
         try:
             s.commit()
@@ -112,29 +114,33 @@ def add_invoice(body: InvoiceIn) -> dict:
             s.rollback()
             raise HTTPException(409, "that supplier purchase already has an invoice")
         iid = inv.id
+    log_activity(user, "supplier_invoice", body.supplier_source_id, {"amount": str(body.amount)})
     bus.publish("dues", {"supplier_source_id": body.supplier_source_id})
     return {"id": iid}
 
 
 @router.post("/dues/payments", status_code=201)
-def add_payment(body: PaymentIn) -> dict:
+def add_payment(body: PaymentIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     with get_session_factory()() as s:
         p = SupplierPayment(supplier_source_id=body.supplier_source_id, amount=q(body.amount),
-                            paid_date=body.paid_date or date.today(), note=body.note, actor=body.actor)
+                            paid_date=body.paid_date or date.today(), note=body.note, actor=user.username)
         s.add(p)
         s.commit()
         pid = p.id
+    log_activity(user, "supplier_payment", body.supplier_source_id, {"amount": str(body.amount)})
     bus.publish("dues", {"supplier_source_id": body.supplier_source_id})
     return {"id": pid}
 
 
 @router.post("/dues/invoices/{invoice_id}/void")
-def void_invoice(invoice_id: int) -> dict:
+def void_invoice(invoice_id: int, user: CurrentUser = Depends(require("owner"))) -> dict:
+    log_activity(user, "supplier_invoice_voided", str(invoice_id))
     return _void(SupplierInvoice, invoice_id)
 
 
 @router.post("/dues/payments/{payment_id}/void")
-def void_payment(payment_id: int) -> dict:
+def void_payment(payment_id: int, user: CurrentUser = Depends(require("owner"))) -> dict:
+    log_activity(user, "supplier_payment_voided", str(payment_id))
     return _void(SupplierPayment, payment_id)
 
 

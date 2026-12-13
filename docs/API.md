@@ -77,3 +77,20 @@ Both are optional and off until configured in the environment (see `.env.example
 - `POST /notifications/telegram/daily?date=` -> sends the daily summary text and the PDF to the configured chat: `{status:"ok", date}`; 409 if Telegram is not configured; 502 with a message (token scrubbed) if Telegram fails. The scheduler also sends it after the daily report. Every send is logged.
 - `GET /notifications/log?limit=` -> `[{id, kind, status, detail, error, created_at}]`.
 - `POST /assistant/chat` `{question, history?:[{role:"user"|"assistant", content}]}` -> `{answer, tools_used:[{name,input}], refused}`. 503 when `AI_ENABLED` is not true; 502 with a short message when the model service fails. The model answers in the language of the question (Arabic or English). It can call only seven fixed read-only functions (sales, expiring, shortages, dead stock, find item, customer credit totals without names, supplier dues). Every question is logged in `assistant_run`.
+
+## Phase 6: login, roles, activity log, backups, Excel
+Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth/login` needs a login (cookie `pc_session`, httponly, server-side session; `AUTH_REQUIRED=false` is for local development only and acts as an owner named `local`). 401 = not logged in, 403 = role too low. `actor` fields in request bodies are ignored: the recorded actor is always the logged-in username.
+
+| Area | cashier | pharmacist | owner |
+|---|---|---|---|
+| Home data: alerts, stock, items, search, sales, KPIs, sync status, settings (read), `/assistant/ask`, `/events`, `/notifications/status` | yes | yes | yes |
+| Shifts: current, open, close | yes | yes | yes |
+| Shift history, orders (suggestions, approve, CSV/Excel), credit, dues, reports and PDF, alert actions, `/assistant/chat`, `/backups/status` | no | yes | yes |
+| Void entries/invoices/payments, change settings, send Telegram, users, activity log, backups list/run, notification log | no | no | yes |
+
+- `POST /auth/login` `{username, password}` -> `{username, role, display_name, login_required}` and sets the cookie; 401 wrong login; 429 after 5 failed attempts for a username within 15 minutes (a good login resets the count).
+- `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` `{current_password, new_password}` (10+ characters; ends the user's other sessions).
+- Owner: `GET/POST /users`, `PATCH /users/{id}` `{role?, active?, display_name?}` (409 if it would leave no active owner), `POST /users/{id}/password` `{new_password}` (ends that user's sessions). The first owner is created with `python -m app.auth create-owner NAME`.
+- Owner: `GET /activity?limit=&action=` -> append-only `[{id, at, username, role, action, target, detail}]`. Logged: login, login_failed, logout, password changes, user changes, shifts opened/closed, credit entries and voids, supplier invoices/payments/voids, alert actions, order approvals and suggestion exports, report PDF downloads, settings changes, Telegram sends, backups.
+- Backups: `GET /backups/status` (pharmacist+) -> `{state: ok|late|failing|never, last_ok_at, last_error}`; owner: `GET /backups` list, `POST /backups/run`. A nightly job runs at `BACKUP_HOUR` (03:00); files are custom-format `pg_dump` copies in `BACKUPS_DIR`, mode 600, newest `BACKUP_KEEP_COUNT` kept. Restore: `python -m app.backup restore FILE EMPTY_DATABASE_URL` (refuses the live database and any non-empty one).
+- Excel: `GET /orders/export.xlsx?supplier_source_id=` and `POST /orders/approve?format=xlsx` (default `csv`); money and quantities are real numbers; approve adds a Total row.

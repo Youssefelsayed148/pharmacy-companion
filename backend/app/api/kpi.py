@@ -1,3 +1,4 @@
+from app.auth import Cashier
 from datetime import date, timedelta
 
 from fastapi import APIRouter
@@ -10,7 +11,7 @@ router = APIRouter()
 KEYS = ("expiring_value", "items_below_minimum", "dead_stock_value")
 
 
-@router.get("/kpi/history")
+@router.get("/kpi/history", dependencies=[Cashier])
 def kpi_history() -> dict:
     """Daily KPI values for the last 14 days, oldest first. Short or empty until history builds up."""
     first = date.today() - timedelta(days=13)

@@ -1,3 +1,4 @@
+from app.auth import Cashier
 import asyncio
 import json
 
@@ -25,7 +26,7 @@ async def _stream():
         bus.unsubscribe(sub)
 
 
-@router.get("/events")
+@router.get("/events", dependencies=[Cashier])
 async def events() -> StreamingResponse:
     """Server-sent events: `sync` after a delta that changed rows, `alerts` after a rules run."""
     return StreamingResponse(

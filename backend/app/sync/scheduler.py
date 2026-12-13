@@ -69,6 +69,14 @@ def _report_hour() -> int:
         return DEFAULT_REPORT_HOUR
 
 
+def _backup() -> None:
+    from app import backup
+    try:
+        backup.run_backup()
+    except Exception:
+        log.exception("backup failed (recorded in backup_run)")
+
+
 def _nightly() -> None:
     try:
         service.run_reconcile()
@@ -85,6 +93,7 @@ def start_scheduler() -> BackgroundScheduler:
                   max_instances=1, coalesce=True, id="rules_hourly")
     sched.add_job(_nightly, "cron", hour=settings.sync_reconcile_hour, minute=0,
                   max_instances=1, coalesce=True, id="reconcile")
+    sched.add_job(_backup, "cron", hour=settings.backup_hour, minute=0, max_instances=1, coalesce=True, id="backup")
     sched.add_job(_daily_report, "cron", hour=_report_hour(), minute=0,
                   max_instances=1, coalesce=True, id="daily_report")  # change of report_hour needs a restart
     sched.start()

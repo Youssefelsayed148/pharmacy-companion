@@ -8,3 +8,5 @@ pyyaml
 apscheduler
 reportlab
 anthropic
+argon2-cffi
+openpyxl

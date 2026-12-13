@@ -2,6 +2,8 @@
 
 While a shift is open, no endpoint reveals the expected cash. It is computed when the cashier
 submits the count, and then stored with the difference."""
+from fastapi import Depends
+from app.auth import Cashier, CurrentUser, Pharmacist, log_activity, require
 from datetime import datetime
 from decimal import Decimal
 
@@ -40,14 +42,14 @@ class CloseIn(BaseModel):
     actor: str | None = None
 
 
-@router.get("/shifts/current")
+@router.get("/shifts/current", dependencies=[Cashier])
 def current() -> dict:
     with get_session_factory()() as s:
         sh = s.scalars(select(Shift).where(Shift.status == "open")).first()
         return {"shift": _out(sh) if sh else None}
 
 
-@router.get("/shifts")
+@router.get("/shifts", dependencies=[Pharmacist])
 def history(limit: int = 30) -> list[dict]:
     with get_session_factory()() as s:
         rows = s.scalars(select(Shift).where(Shift.status == "closed").order_by(Shift.closed_at.desc()).limit(min(limit, 200)))
@@ -55,9 +57,9 @@ def history(limit: int = 30) -> list[dict]:
 
 
 @router.post("/shifts/open", status_code=201)
-def open_shift(body: OpenIn) -> dict:
+def open_shift(body: OpenIn, user: CurrentUser = Depends(require("cashier"))) -> dict:
     with get_session_factory()() as s:
-        sh = Shift(status="open", opened_at=datetime.now(), opened_by=body.actor, opening_float=q(body.opening_float))
+        sh = Shift(status="open", opened_at=datetime.now(), opened_by=user.username, opening_float=q(body.opening_float))
         s.add(sh)
         try:
             s.commit()
@@ -65,12 +67,13 @@ def open_shift(body: OpenIn) -> dict:
             s.rollback()
             raise HTTPException(409, "a shift is already open; close it first")
         out = _out(sh)
+    log_activity(user, "shift_opened", str(out["id"]))
     bus.publish("shift", {"status": "open"})
     return out
 
 
 @router.post("/shifts/{shift_id}/close")
-def close_shift(shift_id: int, body: CloseIn) -> dict:
+def close_shift(shift_id: int, body: CloseIn, user: CurrentUser = Depends(require("cashier"))) -> dict:
     with get_session_factory()() as s:
         sh = s.get(Shift, shift_id)
         if sh is None:
@@ -83,10 +86,11 @@ def close_shift(shift_id: int, body: CloseIn) -> dict:
         sales = q(sales)
         non_cash = q(body.non_cash_total)
         exp = expected_cash(sh.opening_float, sales, non_cash)
-        sh.status, sh.closed_at, sh.closed_by, sh.note = "closed", now, body.actor, body.note
+        sh.status, sh.closed_at, sh.closed_by, sh.note = "closed", now, user.username, body.note
         sh.counted_cash, sh.non_cash_total, sh.sales_total = q(body.counted_cash), non_cash, sales
         sh.expected_cash, sh.difference = exp, cash_difference(q(body.counted_cash), exp)
         s.commit()
         out = _out(sh)
+    log_activity(user, "shift_closed", str(shift_id), {"difference": out["difference"]})
     bus.publish("shift", {"status": "closed"})
     return out

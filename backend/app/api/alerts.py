@@ -1,3 +1,5 @@
+from fastapi import Depends
+from app.auth import Cashier, CurrentUser, log_activity, require
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
@@ -26,7 +28,7 @@ def _alert_dict(a: Alert) -> dict:
     }
 
 
-@router.get("/alerts")
+@router.get("/alerts", dependencies=[Cashier])
 def list_alerts(
     kind: str | None = None,
     horizon: int | None = None,
@@ -45,7 +47,7 @@ def list_alerts(
         return [_alert_dict(a) for a in s.scalars(q)]
 
 
-@router.get("/alerts/summary")
+@router.get("/alerts/summary", dependencies=[Cashier])
 def summary() -> dict:
     """Numbers for the KPI cards (open, not snoozed alerts only)."""
     with get_session_factory()() as s:
@@ -80,12 +82,13 @@ class ActionIn(BaseModel):
 
 
 @router.post("/alerts/{alert_id}/actions")
-def post_action(alert_id: int, body: ActionIn) -> dict:
+def post_action(alert_id: int, body: ActionIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     with get_session_factory()() as s:
         try:
-            row = apply_action(s, alert_id, **body.model_dump())
+            row = apply_action(s, alert_id, **{**body.model_dump(), "actor": user.username})
         except LookupError as exc:
             raise HTTPException(404, str(exc))
         except ValueError as exc:
             raise HTTPException(422, str(exc))
+        log_activity(user, "alert_action", str(alert_id), {"action": body.action})
         return {"id": row.id, "alert_id": alert_id, "action": row.action}

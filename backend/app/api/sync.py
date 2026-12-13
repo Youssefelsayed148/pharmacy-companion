@@ -1,3 +1,4 @@
+from app.auth import Cashier
 from datetime import datetime, timezone
 
 from fastapi import APIRouter
@@ -23,7 +24,7 @@ def _run_info(run: SyncRun | None) -> dict | None:
     }
 
 
-@router.get("/sync/status")
+@router.get("/sync/status", dependencies=[Cashier])
 def sync_status() -> dict:
     """Last synced time plus a clear state: ok, late, failing or never."""
     with get_session_factory()() as s:

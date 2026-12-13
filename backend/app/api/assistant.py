@@ -1,6 +1,7 @@
 """The assistant answers four fixed questions from database queries. No language model."""
 from typing import Literal
 
+from app.auth import Cashier, Pharmacist
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -24,7 +25,7 @@ def _top(kind: str, n: int = 3) -> list[tuple[Alert, str]]:
         return [(a, names.get(a.item_source_id, a.item_source_id)) for a in alerts]
 
 
-@router.get("/assistant/ask")
+@router.get("/assistant/ask", dependencies=[Cashier])
 def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"]) -> dict:
     if q == "expiring":
         sm = summary()
@@ -66,7 +67,7 @@ class ChatIn(BaseModel):
     history: list[ChatTurn] = []
 
 
-@router.post("/assistant/chat")
+@router.post("/assistant/chat", dependencies=[Pharmacist])
 def chat(body: ChatIn) -> dict:
     """Free-text question (Arabic or English). Off unless AI_ENABLED=true. Uses only the fixed read-only tools."""
     from app.assistant.chat import AssistantError, ask

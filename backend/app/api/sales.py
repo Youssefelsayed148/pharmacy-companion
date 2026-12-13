@@ -1,3 +1,4 @@
+from app.auth import Cashier
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -70,7 +71,7 @@ def build_overview(session: Session, today: date | None = None) -> dict:
     }
 
 
-@router.get("/sales/overview")
+@router.get("/sales/overview", dependencies=[Cashier])
 def sales_overview() -> dict:
     """Sales today versus the same weekday last week, the last 14 days, and progress to the daily target."""
     with get_session_factory()() as s:

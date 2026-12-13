@@ -1,3 +1,4 @@
+from app.auth import Cashier
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -12,7 +13,7 @@ def _like(q: str) -> str:
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-@router.get("/search")
+@router.get("/search", dependencies=[Cashier])
 def search(q: str = "") -> dict:
     """Command-palette search over items, batch numbers and suppliers. Needs at least 2 characters."""
     q = q.strip()

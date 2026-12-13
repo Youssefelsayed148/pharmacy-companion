@@ -1,3 +1,5 @@
+from fastapi import Depends
+from app.auth import Cashier, CurrentUser, Owner, log_activity, require
 from datetime import date as Date
 
 from fastapi import APIRouter, HTTPException, Query
@@ -11,23 +13,25 @@ from app.notify import telegram
 router = APIRouter()
 
 
-@router.get("/notifications/status")
+@router.get("/notifications/status", dependencies=[Cashier])
 def status() -> dict:
     """What optional features are switched on. Never returns a token or key."""
     return {"telegram_configured": telegram.configured(), "ai_enabled": settings.ai_enabled}
 
 
 @router.post("/notifications/telegram/daily")
-def send_daily(day: Date | None = Query(None, alias="date")) -> dict:
+def send_daily(day: Date | None = Query(None, alias="date"), user: CurrentUser = Depends(require("owner"))) -> dict:
     if not telegram.configured():
         raise HTTPException(409, "Telegram is not configured")
     try:
-        return telegram.send_daily(get_session_factory(), day or Date.today())
+        result = telegram.send_daily(get_session_factory(), day or Date.today())
+        log_activity(user, "telegram_daily_sent", result["date"])
+        return result
     except telegram.TelegramError as exc:
         raise HTTPException(502, str(exc))
 
 
-@router.get("/notifications/log")
+@router.get("/notifications/log", dependencies=[Owner])
 def log(limit: int = 30) -> list[dict]:
     with get_session_factory()() as s:
         rows = s.scalars(select(NotificationLog).order_by(NotificationLog.id.desc()).limit(min(limit, 200)))

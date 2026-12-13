@@ -2,6 +2,8 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
+from fastapi import Depends
+from app.auth import CurrentUser, Pharmacist, log_activity, require
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -12,7 +14,7 @@ from app.events import bus
 from app.finance.money import BUCKETS, credit_ageing, q
 from app.models import CreditEntry, Customer
 
-router = APIRouter()
+router = APIRouter(dependencies=[Pharmacist])
 
 
 class CustomerIn(BaseModel):
@@ -82,21 +84,22 @@ def customer(customer_id: int) -> dict:
 
 
 @router.post("/credit/customers/{customer_id}/entries", status_code=201)
-def add_entry(customer_id: int, body: EntryIn) -> dict:
+def add_entry(customer_id: int, body: EntryIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     with get_session_factory()() as s:
         if s.get(Customer, customer_id) is None:
             raise HTTPException(404, "customer not found")
         e = CreditEntry(customer_id=customer_id, kind=body.kind, amount=q(body.amount),
-                        entry_date=body.entry_date or date.today(), note=body.note, actor=body.actor)
+                        entry_date=body.entry_date or date.today(), note=body.note, actor=user.username)
         s.add(e)
         s.commit()
         eid = e.id
+    log_activity(user, "credit_entry", str(customer_id), {"kind": body.kind, "amount": str(body.amount)})
     bus.publish("credit", {"customer_id": customer_id})
     return {"id": eid}
 
 
 @router.post("/credit/entries/{entry_id}/void")
-def void_entry(entry_id: int) -> dict:
+def void_entry(entry_id: int, user: CurrentUser = Depends(require("owner"))) -> dict:
     with get_session_factory()() as s:
         e = s.get(CreditEntry, entry_id)
         if e is None:
@@ -105,5 +108,6 @@ def void_entry(entry_id: int) -> dict:
             e.voided_at = datetime.now(timezone.utc)
             s.commit()
         cid = e.customer_id
+    log_activity(user, "credit_entry_voided", str(entry_id))
     bus.publish("credit", {"customer_id": cid})
     return {"id": entry_id, "voided": True}

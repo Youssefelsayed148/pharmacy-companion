@@ -46,9 +46,14 @@ services:
       AI_ENABLED: ${AI_ENABLED:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      BACKUPS_DIR: /app/backups
+      BACKUP_KEEP_COUNT: ${BACKUP_KEEP_COUNT:-14}
     volumes:
       - ./mappings:/app/mappings:ro
       - reports:/app/reports
+      - backups:/app/backups
     depends_on:
       db:
         condition: service_healthy
@@ -81,5 +86,6 @@ services:
 
 volumes:
   reports:
+  backups:
   companion_pgdata:
   fake_legacy_pgdata:

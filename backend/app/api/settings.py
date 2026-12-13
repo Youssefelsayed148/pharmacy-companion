@@ -1,3 +1,5 @@
+from fastapi import Depends
+from app.auth import Cashier, CurrentUser, log_activity, require
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -15,14 +17,14 @@ class SettingsIn(BaseModel):
     report_hour: int | None = Field(default=None, ge=0, le=23)
 
 
-@router.get("/settings")
+@router.get("/settings", dependencies=[Cashier])
 def get_settings() -> dict:
     with get_session_factory()() as s:
         return appsettings.read_settings(s)
 
 
 @router.put("/settings")
-def put_settings(body: SettingsIn) -> dict:
+def put_settings(body: SettingsIn, user: CurrentUser = Depends(require("owner"))) -> dict:
     """Partial update: only the fields you send change. Send null to clear one."""
     updates = {k: getattr(body, k) for k in body.model_fields_set}
     try:
@@ -35,4 +37,5 @@ def put_settings(body: SettingsIn) -> dict:
         updates["report_hour"] = None  # clear: back to the default hour
     with get_session_factory()() as s:
         appsettings.write_settings(s, updates)
+        log_activity(user, "settings_changed", None, {"fields": sorted(updates)})
         return appsettings.read_settings(s)

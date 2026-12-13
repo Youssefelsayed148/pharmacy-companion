@@ -34,6 +34,7 @@ if not TEST_DB.split("?")[0].rstrip("/").endswith("_test"):
 # Must be set before the app is imported: the app reads its settings at import time.
 os.environ["DATABASE_URL"] = TEST_DB
 os.environ["LEGACY_DB_URL"] = LEGACY_RO
+os.environ["AUTH_REQUIRED"] = "false"  # older tests call the API without logging in; tests/test_security.py turns it on
 
 import generate as fake  # noqa: E402
 from alembic import command  # noqa: E402
@@ -62,7 +63,7 @@ def world():
     with get_engine().begin() as c:
         c.execute(text(
             "TRUNCATE supplier, item, batch, stock_level, sale_line, purchase_line, "
-            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run, shift, credit_entry, customer, supplier_invoice, supplier_payment, notification_log, assistant_run RESTART IDENTITY CASCADE"
+            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run, shift, credit_entry, customer, supplier_invoice, supplier_payment, notification_log, assistant_run, backup_run, activity_log, app_session, app_user RESTART IDENTITY CASCADE"
         ))
     mapping, _ = load_mapping(settings.mapping_path)
     adapter = PostgresAdapter(LEGACY_RO, settings.legacy_timeout_ms)
@@ -92,6 +93,6 @@ def companion():
     with get_engine().begin() as c:
         c.execute(text(
             "TRUNCATE supplier, item, batch, stock_level, sale_line, purchase_line, "
-            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run, shift, credit_entry, customer, supplier_invoice, supplier_payment, notification_log, assistant_run RESTART IDENTITY CASCADE"
+            "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run, shift, credit_entry, customer, supplier_invoice, supplier_payment, notification_log, assistant_run, backup_run, activity_log, app_session, app_user RESTART IDENTITY CASCADE"
         ))
     return get_session_factory()

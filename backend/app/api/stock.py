@@ -1,3 +1,4 @@
+from app.auth import Cashier
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -19,7 +20,7 @@ def _health(stock: int, min_qty: int) -> str:
     return "low" if stock < min_qty else "ok"
 
 
-@router.get("/stock")
+@router.get("/stock", dependencies=[Cashier])
 def stock_list(
     tab: Literal["all", "low", "expiring", "dead"] = "all",
     q: str = "",
@@ -67,7 +68,7 @@ def stock_list(
     return {"total": len(rows), "items": rows[offset: offset + limit]}
 
 
-@router.get("/items/{item_source_id}")
+@router.get("/items/{item_source_id}", dependencies=[Cashier])
 def item_detail(item_source_id: str) -> dict:
     """Everything the item drawer shows: stock, margin, 14-day sales, batches with verdicts, alerts."""
     today = date.today()

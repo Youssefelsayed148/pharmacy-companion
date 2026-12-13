@@ -72,7 +72,7 @@ def test_order_approval_csv_totals_and_stored_total(companion):
                         ["Fake Supplier 07", "No cost", "5", "", ""]]
     with sf() as s:
         draft = s.get(OrderDraft, int(res.headers["X-Order-Draft-Id"]))
-        assert (draft.total, draft.status, draft.actor) == (D("198.75"), "approved", "test")
+        assert (draft.total, draft.status, draft.actor) == (D("198.75"), "approved", "local")  # the actor is the logged-in user, not text from the request
     body["lines"][0]["qty"] = -1
     assert client.post("/orders/approve", json=body).status_code == 422
 

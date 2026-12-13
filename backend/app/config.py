@@ -22,6 +22,15 @@ class Settings(BaseSettings):
     ai_enabled: bool = False
     anthropic_model: str = "claude-opus-5-5"
 
+    # Login. Keep true everywhere except local development and tests.
+    auth_required: bool = True
+    cookie_secure: bool = False  # set true when served over https (tunnel)
+    session_hours: int = 12
+    # Backups of the companion database. The count and hour are placeholders for the owner to set.
+    backups_dir: str = str(Path(__file__).resolve().parents[2] / "backups")
+    backup_keep_count: int = 14
+    backup_hour: int = 3
+
     sync_enabled: bool = False
     sync_poll_seconds: int = 15  # fast polling during opening hours
     sync_night_seconds: int = 300  # slow polling outside opening hours
