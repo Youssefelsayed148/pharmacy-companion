@@ -69,3 +69,11 @@ All amounts are decimal strings. Entries are made in the companion only. Mistake
 - `POST /dues/invoices/{id}/void`, `POST /dues/payments/{id}/void`.
 
 Live events: `shift`, `credit`, `dues` are published on `/events` after a change.
+
+## Phase 5: Telegram report and free-text assistant
+Both are optional and off until configured in the environment (see `.env.example`).
+
+- `GET /notifications/status` -> `{telegram_configured, ai_enabled}`. Never returns a token or key.
+- `POST /notifications/telegram/daily?date=` -> sends the daily summary text and the PDF to the configured chat: `{status:"ok", date}`; 409 if Telegram is not configured; 502 with a message (token scrubbed) if Telegram fails. The scheduler also sends it after the daily report. Every send is logged.
+- `GET /notifications/log?limit=` -> `[{id, kind, status, detail, error, created_at}]`.
+- `POST /assistant/chat` `{question, history?:[{role:"user"|"assistant", content}]}` -> `{answer, tools_used:[{name,input}], refused}`. 503 when `AI_ENABLED` is not true; 502 with a short message when the model service fails. The model answers in the language of the question (Arabic or English). It can call only seven fixed read-only functions (sales, expiring, shortages, dead stock, find item, customer credit totals without names, supplier dues). Every question is logged in `assistant_run`.

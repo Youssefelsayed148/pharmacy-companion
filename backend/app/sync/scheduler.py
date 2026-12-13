@@ -52,6 +52,12 @@ def _daily_report() -> None:
         generate_daily_pdf(get_session_factory(), datetime.now().date(), Path(settings.reports_dir))
     except Exception:
         log.exception("daily report failed (recorded in report_run)")
+    from app.notify import telegram
+    if telegram.configured():
+        try:
+            telegram.send_daily(get_session_factory(), datetime.now().date())
+        except Exception:
+            log.exception("telegram daily send failed (recorded in notification_log)")
 
 
 def _report_hour() -> int:

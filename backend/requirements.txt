@@ -7,3 +7,4 @@ pydantic-settings
 pyyaml
 apscheduler
 reportlab
+anthropic

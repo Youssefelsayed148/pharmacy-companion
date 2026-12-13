@@ -41,6 +41,11 @@ services:
       MAPPING_PATH: /app/mappings/fake_legacy.yaml
       REPORTS_DIR: /app/reports
       SYNC_ENABLED: ${SYNC_ENABLED:-true}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
     volumes:
       - ./mappings:/app/mappings:ro
       - reports:/app/reports

@@ -1,7 +1,8 @@
 """The assistant answers four fixed questions from database queries. No language model."""
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.alerts import _visible, summary
@@ -53,3 +54,27 @@ def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"]) -> dict:
                      "last_sold_at": a.payload.get("last_sold_at")} for a, name in _top("dead_stock")],
         }
     return {"q": q, "data": data}
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    history: list[ChatTurn] = []
+
+
+@router.post("/assistant/chat")
+def chat(body: ChatIn) -> dict:
+    """Free-text question (Arabic or English). Off unless AI_ENABLED=true. Uses only the fixed read-only tools."""
+    from app.assistant.chat import AssistantError, ask
+    from app.config import settings
+
+    if not settings.ai_enabled:
+        raise HTTPException(503, "The free-text assistant is switched off.")
+    try:
+        return ask(body.question, [t.model_dump() for t in body.history])
+    except AssistantError as exc:
+        raise HTTPException(502, str(exc))

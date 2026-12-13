@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     legacy_timeout_ms: int = 5000
     reports_dir: str = str(Path(__file__).resolve().parents[2] / "reports")
 
+    # Telegram (optional). Token and chat id come from the environment only.
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    telegram_api_base: str = "https://api.telegram.org"
+    # Language-model assistant (optional, off by default). The API key is read by the SDK from ANTHROPIC_API_KEY.
+    ai_enabled: bool = False
+    anthropic_model: str = "claude-opus-5-5"
+
     sync_enabled: bool = False
     sync_poll_seconds: int = 15  # fast polling during opening hours
     sync_night_seconds: int = 300  # slow polling outside opening hours
