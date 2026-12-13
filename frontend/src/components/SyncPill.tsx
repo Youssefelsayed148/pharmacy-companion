@@ -1,6 +1,6 @@
 import { useSyncStatus } from "../lib/queries";
 import { agoText } from "../lib/format";
-import { s } from "../strings/en";
+import { s } from "../strings";
 import { useLive } from "../lib/live";
 
 /** "Last synced" indicator in the top bar. Always shows the sync state in words. */

@@ -5,7 +5,7 @@ import { StatusChip, type Tone } from "../components/StatusChip";
 import { money } from "../lib/format";
 import { useSettings, useStock } from "../lib/queries";
 import type { StockRow } from "../lib/types";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 const PAGE = 50;
 const TAB_KEYS = ["all", "low", "expiring", "dead"] as const;

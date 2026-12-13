@@ -7,7 +7,7 @@ import { money, shortDate, todayIso } from "../lib/format";
 import { getActor, setActor, useDues, useFinancePost, useSearch, useSettings, useSupplierDues, useUnbilled } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import type { DuesInvoice, DuesPayment, DuesSupplier } from "../lib/types";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 interface InvoiceBody { supplier_source_id: string; amount: string; invoice_no: string | null; invoice_date: string; due_date: string | null; purchase_no: string | null; note: string | null; actor: string | null }
 

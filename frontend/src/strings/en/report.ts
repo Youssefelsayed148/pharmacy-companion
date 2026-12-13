@@ -23,6 +23,11 @@ export const report = {
   atRisk: (v: string) => `${v} at cost`,
   download: "Download PDF",
   downloadHint: "The PDF has the same numbers as this page.",
+  telegramSend: "Send to Telegram",
+  telegramSending: "Sending...",
+  telegramSent: "Sent to Telegram.",
+  telegramNotConfigured: "Telegram is not set up. Add the bot token and chat id to the environment file, then restart the companion.",
+  telegramFailed: (why: string) => `Telegram did not accept it${why ? ` (${why})` : ""}. Check the bot token and chat id, then try again.`,
   loading: "Loading report...",
   error: "Could not load this report. Check that the companion backend is running.",
 };

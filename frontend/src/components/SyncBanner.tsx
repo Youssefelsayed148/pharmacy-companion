@@ -1,6 +1,6 @@
 import { useSyncStatus } from "../lib/queries";
 import { agoText } from "../lib/format";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 /** A clear warning when the sync is late or failing: what is wrong, why, and what to do. */
 export function SyncBanner() {

@@ -5,7 +5,7 @@ import { dateTime, money } from "../lib/format";
 import { getActor, setActor, useFinancePost, useSettings, useShiftCurrent, useShifts } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import type { Shift } from "../lib/types";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 function Difference({ shift, currency }: { shift: Shift; currency: string | null }) {
   const d = Number(shift.difference);

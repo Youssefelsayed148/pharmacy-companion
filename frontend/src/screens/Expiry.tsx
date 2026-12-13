@@ -5,7 +5,7 @@ import { money, shortDate } from "../lib/format";
 import { tomorrowIso, useAlertAction, useAlerts, useSettings, useSummary } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import type { Alert } from "../lib/types";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 const TABS = ["0", "30", "60", "90"] as const;
 

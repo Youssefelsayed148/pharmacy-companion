@@ -1,0 +1,17 @@
+// FIRST DRAFT: this Arabic translation was written by an AI assistant and has NOT been reviewed by a native speaker.
+// Have a native Arabic speaker (ideally a pharmacist) review wording and terminology before real use.
+// Numbers stay Western digits and no currency is assumed. The shape is enforced by the Strings type from ../en.
+import type { Strings } from "../en";
+import { assistant } from "./assistant";
+import { closing } from "./closing";
+import { common } from "./common";
+import { credit } from "./credit";
+import { dues } from "./dues";
+import { expiry } from "./expiry";
+import { home } from "./home";
+import { orders } from "./orders";
+import { palette } from "./palette";
+import { report } from "./report";
+import { stock } from "./stock";
+
+export const ar: Strings = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues };

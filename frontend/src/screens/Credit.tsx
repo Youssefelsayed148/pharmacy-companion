@@ -7,7 +7,7 @@ import { daysSince, money, shortDate, todayIso } from "../lib/format";
 import { getActor, setActor, useCredit, useCustomer, useFinancePost, useSettings } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import type { Ageing, Bucket, CreditCustomer, CreditEntry } from "../lib/types";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 const BUCKETS: Bucket[] = ["0_30", "31_60", "61_90", "91_plus"];
 // Four distinct token colors. The legend always carries the words and amounts, so color is never the only signal.

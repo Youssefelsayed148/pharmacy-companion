@@ -6,6 +6,7 @@ type D = AssistantAnswer["data"];
 export const assistant = {
   title: "Assistant",
   subtitle: "Answers from your pharmacy data",
+  welcomeChat: "Hi. Ask me about stock, expiry, orders, sales, credit or supplier dues, or tap a button below.",
   inputLabel: "Ask the assistant",
   inputPlaceholder: "Ask about stock, expiry, sales",
   send: "Send",
@@ -20,6 +21,14 @@ export const assistant = {
   unknown: "I can only answer these four questions: what expires soon, what to order, sales today, and dead stock.",
   failed: "I could not read the data just now. Check that the companion backend is running.",
   thinking: "Looking...",
+  chatRefused: "I can't answer that.",
+  chatFailed: "The assistant could not answer just now. Try again, or use the buttons below.",
+  chatOff: "Free-text questions are switched off. Use the buttons below.",
+  basedOn: (topics: string) => `Based on: ${topics}`,
+  tools: {
+    get_sales: "sales", get_expiring: "expiring stock", get_shortages: "items below minimum", get_dead_stock: "dead stock",
+    find_item: "item lookup", get_customer_credit: "customer credit totals", get_supplier_dues: "supplier dues",
+  } as Record<string, string>,
   answer: {
     expiring: (d: D, cur: string | null) => {
       const h = d.by_horizon ?? {};

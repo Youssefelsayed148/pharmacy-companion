@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { useEffect, useState } from "react";
 import { useSearch } from "../lib/queries";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 const GO = [
   { to: "/", label: s.nav.home }, { to: "/expiry", label: s.nav.expiry }, { to: "/orders", label: s.nav.orders },

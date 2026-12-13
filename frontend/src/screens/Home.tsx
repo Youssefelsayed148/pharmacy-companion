@@ -11,7 +11,7 @@ import { tomorrowIso, useAlertAction, useAlerts, useCredit, useDues, useKpiHisto
 import { Link } from "react-router-dom";
 import { MONEY_NAV } from "../components/AppShell";
 import { useToast } from "../lib/toast";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 interface Insight { key: string; impact: number; node: (cur: string | null) => ReactElement }
 

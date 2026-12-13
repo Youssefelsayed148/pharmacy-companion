@@ -5,7 +5,7 @@ import { StatusChip, type Tone } from "../components/StatusChip";
 import { money, pct, shortDate, weekdayInitial } from "../lib/format";
 import { tomorrowIso, useAlertAction, useItem, useSettings } from "../lib/queries";
 import { useToast } from "../lib/toast";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 const STATUS_TONE: Record<string, Tone> = { open: "warn", handled: "ok", resolved: "neutral" };
 

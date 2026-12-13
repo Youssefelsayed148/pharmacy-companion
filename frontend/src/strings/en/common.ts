@@ -17,6 +17,8 @@ export const common = {
   userPlaceholderPharmacy: "[Pharmacy name]",
   themeToDark: "Switch to dark theme",
   themeToLight: "Switch to light theme",
+  langSwitchTo: "Switch language to Arabic",
+  langTargetName: "العربية",
   loading: "Loading...",
   error: "Could not load this. Check that the companion backend is running.",
   retry: "Try again",
@@ -48,3 +50,4 @@ export const common = {
     liveNow: "Updated just now",
   },
 };
+export type Common = typeof common;

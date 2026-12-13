@@ -1,5 +1,5 @@
 import { AssistantPanel } from "../components/AssistantPanel";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 /** Phone tab: the assistant gets the whole screen. */
 export function AssistantScreen() {

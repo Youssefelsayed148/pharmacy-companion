@@ -8,7 +8,7 @@ import { money } from "../lib/format";
 import { useOrders, useSettings } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import type { OrderGroup, OrderLine } from "../lib/types";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 /** An edit is only valid while the suggestion it was made against is unchanged; otherwise the new suggestion wins. */
 type Edits = Record<number, { base: number; qty: number }>;

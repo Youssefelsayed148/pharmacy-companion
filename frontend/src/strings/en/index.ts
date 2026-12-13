@@ -10,5 +10,5 @@ import { palette } from "./palette";
 import { report } from "./report";
 import { stock } from "./stock";
 
-export const s = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues };
-export type Strings = typeof s;
+export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues };
+export type Strings = typeof en;

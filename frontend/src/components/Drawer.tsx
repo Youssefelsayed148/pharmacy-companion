@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
-import { s } from "../strings/en";
+import { s } from "../strings";
 
 /** Detail drawer that slides in from the side. Esc closes it. */
 export function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
