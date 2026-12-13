@@ -1,0 +1,44 @@
+# Pilot checklist
+
+Nothing here has been run on a real pharmacy PC. Items marked [placeholder] are for the owner to decide. Never put real passwords or tokens in this file or in Git.
+
+## Before the visit
+- [ ] Written permission from the owner to connect, and the vendor's license terms checked (see `docs/SPEC.md` section 9).
+- [ ] Run the discovery script on a normal PC first (STATE.md: still untested).
+- [ ] A read-only database login exists for the companion. It must not be able to write (the companion only ever runs SELECT with a timeout).
+- [ ] Decide with the owner: lead time and cover days [placeholders 3 and 14], dead-stock window [placeholder 90], currency, daily target, owner and pharmacy names, report hour, how many backup copies to keep [placeholder 14].
+
+## Install on the pharmacy PC (Docker Compose)
+1. Install Docker, then copy this repo. `cp .env.example .env` and replace EVERY placeholder (database passwords, `LEGACY_DB_URL`, `MAPPING_PATH`). `.env` is git-ignored.
+2. Write the mapping file for the real database in `mappings/` (only the adapter and mapping change; see README).
+3. `docker compose up --build -d db backend frontend` (not `legacy_db` or `fake_legacy_tools`: those are for the fake development database only).
+4. Create the first owner: `docker compose run --rm -it backend python -m app.auth create-owner OWNER_NAME`. There is no default password. Then add the pharmacist and cashier accounts in Admin > Users.
+5. Open `http://PC-NAME:8080` from another computer on the pharmacy network. Keep `AUTH_REQUIRED=true`.
+6. Optional: set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, and `AI_ENABLED` with `ANTHROPIC_API_KEY` (only after the owner agrees that figures may be sent to the model service).
+7. Turn on disk encryption for the PC (for example BitLocker): backups and the database live on that disk.
+
+## Phone access
+Use a private network (Tailscale) or a Cloudflare Tunnel. Never open router ports. If the tunnel serves https, set `COOKIE_SECURE=true`. The PC must be on.
+
+## Day-one test script
+- [ ] Pick one past day. The synced sales total equals the legacy system's own report for that day (reconciliation). Write the two numbers in the report, not here.
+- [ ] Expiry list: check five batches against the shelf. Shortage list: check five items against what the staff would reorder.
+- [ ] Log in as cashier: only Home, Expiry, Stock and Closing are visible. Log in as pharmacist: no Admin, no void buttons.
+- [ ] Open a shift as the cashier, make a test count at close, and confirm the difference matches a hand calculation.
+- [ ] Unplug the network cable of the pharmacy PC: the screen shows the sync failure banner with what to do. Plug it back: it recovers.
+- [ ] Admin > Backups > Back up now: the run shows ok.
+
+## Backups and restore
+- A backup runs every night at 03:00 and keeps the newest copies (`BACKUP_KEEP_COUNT`). Files are in the `backups` Docker volume (`/app/backups` inside the backend container). A failed or late backup shows as a banner and in Admin > Backups.
+- Copy the files to a second place regularly (external drive). Cloud upload is not built.
+- Restore into a NEW, EMPTY database, never over the live one (the tool refuses):
+  ```bash
+  docker compose exec db psql -U companion -d postgres -c "create database restore_check"
+  docker compose run --rm backend python -m app.backup restore /app/backups/FILE.dump \
+    postgresql://USER:PASSWORD@db:5432/restore_check
+  ```
+  Do a restore test once during the pilot and write down the date.
+- Agree in writing how long the data is kept [placeholder].
+
+## Checking Docker itself
+`scripts/verify_compose.sh` starts the stack with FAKE data and checks the main parts. It has never been run (no Docker in the build container): run it on a machine with Docker before the visit and fix what it finds.
