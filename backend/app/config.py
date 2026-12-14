@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     backups_dir: str = str(Path(__file__).resolve().parents[2] / "backups")
     backup_keep_count: int = 14
     backup_hour: int = 3
+    # Phase 7. Empty = off. Recipient is an age PUBLIC key (age1...); the private key never lives on this PC.
+    backup_age_recipient: str = ""
+    backup_copy_dir: str = ""  # second copy, e.g. a USB drive or network share
+    # Assistant caps per user per day; 0 = no cap. Placeholders for the owner (editable in Settings).
+    assistant_daily_questions: int = 30
+    assistant_daily_tokens: int = 200000
 
     sync_enabled: bool = False
     sync_poll_seconds: int = 15  # fast polling during opening hours

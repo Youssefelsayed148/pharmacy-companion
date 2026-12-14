@@ -50,10 +50,16 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       BACKUPS_DIR: /app/backups
       BACKUP_KEEP_COUNT: ${BACKUP_KEEP_COUNT:-14}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      # the second copy is on only when BACKUP_COPY_HOST_DIR is set (a USB drive or network share path)
+      BACKUP_COPY_DIR: ${BACKUP_COPY_HOST_DIR:+/app/backup-copy}
+      ASSISTANT_DAILY_QUESTIONS: ${ASSISTANT_DAILY_QUESTIONS:-30}
+      ASSISTANT_DAILY_TOKENS: ${ASSISTANT_DAILY_TOKENS:-200000}
     volumes:
       - ./mappings:/app/mappings:ro
       - reports:/app/reports
       - backups:/app/backups
+      - ${BACKUP_COPY_HOST_DIR:-./backup-copy}:/app/backup-copy
     depends_on:
       db:
         condition: service_healthy

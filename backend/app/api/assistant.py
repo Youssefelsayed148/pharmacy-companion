@@ -1,8 +1,8 @@
 """The assistant answers four fixed questions from database queries. No language model."""
 from typing import Literal
 
-from app.auth import Cashier, Pharmacist
-from fastapi import APIRouter, HTTPException
+from app.auth import CurrentUser, require
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -25,8 +25,8 @@ def _top(kind: str, n: int = 3) -> list[tuple[Alert, str]]:
         return [(a, names.get(a.item_source_id, a.item_source_id)) for a in alerts]
 
 
-@router.get("/assistant/ask", dependencies=[Cashier])
-def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"]) -> dict:
+@router.get("/assistant/ask")
+def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"], user: CurrentUser = Depends(require("cashier"))) -> dict:
     if q == "expiring":
         sm = summary()
         data = {
@@ -41,7 +41,8 @@ def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"]) -> dict:
         data = {
             "items_below_minimum": sum(len(g["lines"]) for g in groups),
             "suppliers": [{"supplier_name": g["supplier_name"], "lines": len(g["lines"]),
-                           "est_total": g["est_total"]} for g in groups],
+                           # order totals are a pharmacist matter: the cashier sees counts only
+                           **({"est_total": g["est_total"]} if user.role != "cashier" else {})} for g in groups],
         }
     elif q == "sales_today":
         with get_session_factory()() as s:
@@ -67,15 +68,42 @@ class ChatIn(BaseModel):
     history: list[ChatTurn] = []
 
 
-@router.post("/assistant/chat", dependencies=[Pharmacist])
-def chat(body: ChatIn) -> dict:
+def _usage_today(username: str) -> tuple[int, int]:
+    """(questions, tokens) this user has used since local midnight. Refused and failed questions count too."""
+    from datetime import datetime, time
+
+    from sqlalchemy import func
+
+    from app.models import AssistantRun
+
+    start = datetime.combine(datetime.now().date(), time.min).astimezone()
+    with get_session_factory()() as s:
+        n, tok = s.execute(select(func.count(AssistantRun.id),
+                                  func.coalesce(func.sum(func.coalesce(AssistantRun.input_tokens, 0)
+                                                         + func.coalesce(AssistantRun.output_tokens, 0)), 0))
+                           .where(AssistantRun.username == username, AssistantRun.asked_at >= start)).one()
+    return int(n), int(tok)
+
+
+@router.post("/assistant/chat")
+def chat(body: ChatIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     """Free-text question (Arabic or English). Off unless AI_ENABLED=true. Uses only the fixed read-only tools."""
     from app.assistant.chat import AssistantError, ask
     from app.config import settings
 
     if not settings.ai_enabled:
         raise HTTPException(503, "The free-text assistant is switched off.")
+    from app import appsettings
+
+    with get_session_factory()() as s:
+        caps = appsettings.read_settings(s)
+    questions, tokens = _usage_today(user.username)
+    max_q, max_t = caps["assistant_daily_questions"], caps["assistant_daily_tokens"]
+    if max_q and questions >= max_q:
+        raise HTTPException(429, f"Daily limit reached: {max_q} questions per person per day. Try again tomorrow.")
+    if max_t and tokens >= max_t:
+        raise HTTPException(429, "Daily limit reached: the assistant has used its allowance for today. Try again tomorrow.")
     try:
-        return ask(body.question, [t.model_dump() for t in body.history])
+        return ask(body.question, [t.model_dump() for t in body.history], username=user.username)
     except AssistantError as exc:
         raise HTTPException(502, str(exc))

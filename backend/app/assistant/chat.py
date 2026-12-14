@@ -48,7 +48,7 @@ def _history(history: list[dict]) -> list[dict]:
     return out
 
 
-def ask(question: str, history: list[dict] | None = None) -> dict:
+def ask(question: str, history: list[dict] | None = None, username: str | None = None) -> dict:
     model = settings.anthropic_model
     messages = _history(history or []) + [{"role": "user", "content": question}]
     tools_used: list[dict] = []
@@ -95,7 +95,7 @@ def ask(question: str, history: list[dict] | None = None) -> dict:
     finally:
         with get_session_factory()() as s:
             s.add(AssistantRun(question=question[:4000], answer=answer, tools_used=tools_used, status=status,
-                               error=err, model=model, input_tokens=tokens_in, output_tokens=tokens_out))
+                               error=err, model=model, input_tokens=tokens_in, output_tokens=tokens_out, username=username))
             s.commit()
     if status == "failed":
         raise AssistantError(err)

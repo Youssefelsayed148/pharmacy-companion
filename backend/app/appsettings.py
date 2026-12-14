@@ -4,15 +4,19 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings as env
 from app.models import Setting
 
-KEYS = ("currency", "daily_target", "owner_name", "pharmacy_name", "report_hour")
+KEYS = ("currency", "daily_target", "owner_name", "pharmacy_name", "report_hour",
+        "assistant_daily_questions", "assistant_daily_tokens")
 DEFAULT_REPORT_HOUR = 21
 
 
 def read_settings(session: Session) -> dict:
     out = {"currency": None, "daily_target": None, "owner_name": None, "pharmacy_name": None,
-           "report_hour": DEFAULT_REPORT_HOUR}
+           "report_hour": DEFAULT_REPORT_HOUR,
+           "assistant_daily_questions": env.assistant_daily_questions,
+           "assistant_daily_tokens": env.assistant_daily_tokens}
     for row in session.scalars(select(Setting).where(Setting.key.in_(KEYS))):
         out[row.key] = row.value
     return out

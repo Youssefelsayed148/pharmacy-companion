@@ -15,6 +15,9 @@ class SettingsIn(BaseModel):
     owner_name: str | None = Field(default=None, max_length=100)
     pharmacy_name: str | None = Field(default=None, max_length=100)
     report_hour: int | None = Field(default=None, ge=0, le=23)
+    # Per user per day; 0 = no cap. null puts the default back.
+    assistant_daily_questions: int | None = Field(default=None, ge=0, le=10000)
+    assistant_daily_tokens: int | None = Field(default=None, ge=0, le=50_000_000)
 
 
 @router.get("/settings", dependencies=[Cashier])

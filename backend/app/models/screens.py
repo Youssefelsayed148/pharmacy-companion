@@ -78,3 +78,4 @@ class AssistantRun(Base):
     model: Mapped[str | None] = mapped_column(String(60))
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
+    username: Mapped[str | None] = mapped_column(String(60))  # who asked (caps are per user per day)
