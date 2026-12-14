@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-11 (end of Phase 6 session)
+Last updated: 2026-12-14 (end of Phase 7 session)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -36,9 +36,10 @@ Last updated: 2026-12-11 (end of Phase 6 session)
 - [x] Phase 4, money screens (migrations 0006 and 0007, with downgrades): shift closing with a blind cash count, customer credit with ageing (payments applied to the oldest charges first), supplier dues (payments to the earliest-due invoice first; invoices can come from a synced purchase). Screens Closing, Credit, Supplier dues, two Home insight cards, nav entries (phone: "More screens" on Home). 19 backend tests pass (8 new in `tests/test_finance.py`); axe-core clean on 38 states; 36 browser checks pass. Report: `docs/REPORT_PHASE_4.md`.
 - [x] Phase 5 (approved scope: Telegram and free-text questions; invoice reading deliberately NOT built): Telegram daily summary and PDF (scheduler, manual endpoint, button on the Report screen, `notification_log`); free-text assistant in Arabic and English through the official Anthropic SDK with seven fixed read-only tools, off by default (`AI_ENABLED`), every question in `assistant_run`; Arabic UI with right-to-left layout and a language switch (migration 0008). 27 backend tests pass (8 new, using local fake Telegram and model servers); axe-core clean on 80 states; behavior checks pass against the fakes. Report: `docs/REPORT_PHASE_5.md`.
 - [x] Phase 6, pilot readiness (migration 0009): login with argon2 passwords and server-side sessions (lockout after 5 failures), roles cashier/pharmacist/owner enforced on every route, actor taken from the login, append-only activity log, Admin screen (Users, Activity, Backups, Settings), nightly `pg_dump` backups with retention, failure banner and a restore tool, Excel export for orders, `docs/PILOT.md`, `scripts/verify_compose.sh`. 42 backend tests pass (15 new in `tests/test_security.py`, real pg_dump/pg_restore); axe-core clean on 160 states; 38 browser checks pass. Report: `docs/REPORT_PHASE_6.md`.
+- [x] Phase 7, safer backups and assistant caps (migration 0010): optional `age`-encrypted backups (public key on the PC, private key offline), optional second backup copy with a warning state, cashier no longer sees order totals in assistant answers, per-person daily question and token caps (owner-editable). 50 backend tests pass (8 new in `tests/test_phase7.py`), 8 mutation checks caught, browser check in English and Arabic. Report: `docs/REPORT_PHASE_7.md`.
 
 ## In progress
-- [ ] Nothing. Phases 1 to 6 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
+- [ ] Nothing. Phases 1 to 7 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
 
 ## Next
 1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
@@ -46,7 +47,8 @@ Last updated: 2026-12-11 (end of Phase 6 session)
 2. Run `scripts/verify_compose.sh` on a machine with Docker (never run: db, legacy_db, backend, frontend, volumes, the trixie base image with pg_dump 17, nginx)
 3. Test the discovery script on a normal PC before the visit
 4. Owner inputs: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window (90), currency, daily target, owner and pharmacy names
-5. Later, not started: invoice reading from photos with staff approval (needs the owner's written agreement), per-user login limits beyond the lockout, off-site backup copies
+5. Later, not started: invoice reading from photos with staff approval (needs the owner's written agreement), per-address login limits, a data-retention job (activity log, sessions, sync runs), payment type from sync (waits on the real database), cloud backup upload
+5b. Phase 7 owner choices: where the second copy goes, who keeps the age private key (test one restore with it), the assistant caps (placeholders 30 questions, 200000 tokens)
 6. Review the Arabic text with a native speaker; try Telegram and the assistant once with a real bot token and API key (never reached from the build container)
 
 ## Blocked or waiting on the pharmacy visit
@@ -87,6 +89,10 @@ Last updated: 2026-12-11 (end of Phase 6 session)
 - CSRF protection relies on SameSite=Lax cookies and JSON bodies; there is no separate token.
 - Roles are fixed (three), not editable. The cashier can see the fixed-question assistant answers, including order totals.
 - Arabic wording for the new screens is a first draft. On phone the Users table scrolls sideways.
+
+## Known limits (Phase 7)
+- Docker (image with `age`), a real USB drive or share, and a real model call were not tried. The token cap is checked before a question, so one long answer can pass it once. Encrypted backups cannot be opened without the private key file.
+- axe-core was not re-run for the new Settings fields and banner text.
 
 ## Notes for the next session
 - Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).

@@ -73,6 +73,9 @@ docker compose run --rm -it backend python -m app.auth create-owner OWNER_NAME
 ```
 `AUTH_REQUIRED=false` is for local development only. A nightly backup (03:00) writes a `pg_dump` copy into the `backups` volume; failures show as a banner and in Admin. Restore into a new, empty database: `python -m app.backup restore FILE DATABASE_URL`. Orders export to CSV or Excel. Install, phone access, day-one tests and restore steps are in `docs/PILOT.md`; `scripts/verify_compose.sh` checks the Docker stack (never run yet). See `docs/REPORT_PHASE_6.md`.
 
+## Backup safety and assistant caps (Phase 7)
+Optional: `BACKUP_AGE_RECIPIENT` encrypts backups with `age` (keep the private key offline), `BACKUP_COPY_HOST_DIR` makes a second copy on a USB drive or share. Free-text assistant questions are capped per person per day (Admin > Settings). The cashier no longer sees order totals in assistant answers. See `docs/REPORT_PHASE_7.md` and `docs/PILOT.md`.
+
 ## Tests
 They use real databases (no mocks). Needs a PostgreSQL where you may create databases `companion_test` and `fake_legacy_test`:
 ```bash

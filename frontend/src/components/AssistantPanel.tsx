@@ -62,7 +62,7 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
         const topics = [...new Set(a.tools_used.map((u) => s.assistant.tools[u.name] ?? u.name))].join(", ");
         push("bot", a.answer, topics ? { basedOn: s.assistant.basedOn(topics) } : {});
       },
-      onError: (e) => push("bot", e instanceof ApiError && e.status === 503 ? s.assistant.chatOff : s.assistant.chatFailed, { plain: true }),
+      onError: (e) => push("bot", e instanceof ApiError && e.status === 503 ? s.assistant.chatOff : e instanceof ApiError && e.status === 429 ? s.assistant.chatLimit : s.assistant.chatFailed, { plain: true }),
     });
   };
   return (

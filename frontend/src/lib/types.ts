@@ -17,6 +17,8 @@ export interface Settings {
   owner_name: string | null;
   pharmacy_name: string | null;
   report_hour: number;
+  assistant_daily_questions: number;
+  assistant_daily_tokens: number;
 }
 
 export interface AlertPayload { [k: string]: unknown }
@@ -136,5 +138,5 @@ export type Role = "cashier" | "pharmacist" | "owner";
 export interface Me { username: string; role: Role; display_name: string | null; login_required: boolean }
 export interface AppUserRow { id: number; username: string; display_name: string | null; role: Role; active: boolean }
 export interface ActivityRow { id: number; at: string; username: string | null; role: string | null; action: string; target: string | null; detail: Record<string, unknown> | null }
-export interface BackupStatus { state: "ok" | "late" | "failing" | "never"; last_ok_at: string | null; last_error: string | null }
+export interface BackupStatus { state: "ok" | "late" | "failing" | "copy_failing" | "never"; last_ok_at: string | null; last_error: string | null }
 export interface BackupRunRow { id: number; started_at: string; status: string; file_name: string | null; size_bytes: number | null; error: string | null }

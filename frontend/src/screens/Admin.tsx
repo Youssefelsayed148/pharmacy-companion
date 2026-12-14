@@ -206,7 +206,7 @@ function ActivityTab() {
 
 // ---------- Backups ----------
 
-const STATE_TONE: Record<string, Tone> = { ok: "ok", late: "warn", failing: "danger", never: "neutral" };
+const STATE_TONE: Record<string, Tone> = { ok: "ok", late: "warn", failing: "danger", copy_failing: "warn", never: "neutral" };
 const sizeText = (b: number | null) => (b == null ? s.noValue : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
 function BackupsTab() {
@@ -275,10 +275,10 @@ function SettingsTab() {
   const { data, isError, refetch } = useSettings();
   const qc = useQueryClient();
   const toast = useToast();
-  const [f, setF] = useState({ currency: "", daily_target: "", owner_name: "", pharmacy_name: "", report_hour: "" });
-  const [errs, setErrs] = useState<{ target?: string; hour?: string; form?: string }>({});
+  const [f, setF] = useState({ currency: "", daily_target: "", owner_name: "", pharmacy_name: "", report_hour: "", aq: "", at: "" });
+  const [errs, setErrs] = useState<{ target?: string; hour?: string; aq?: string; at?: string; form?: string }>({});
   useEffect(() => {
-    if (data) setF({ currency: data.currency ?? "", daily_target: data.daily_target ?? "", owner_name: data.owner_name ?? "", pharmacy_name: data.pharmacy_name ?? "", report_hour: data.report_hour == null ? "" : String(data.report_hour) });
+    if (data) setF({ currency: data.currency ?? "", daily_target: data.daily_target ?? "", owner_name: data.owner_name ?? "", pharmacy_name: data.pharmacy_name ?? "", report_hour: data.report_hour == null ? "" : String(data.report_hour), aq: String(data.assistant_daily_questions), at: String(data.assistant_daily_tokens) });
   }, [data]);
   const save = useMutation({ mutationFn: (b: Record<string, unknown>) => api<Settings>("/settings", { method: "PUT", body: JSON.stringify(b) }) });
   const submit = (e: FormEvent) => {
@@ -288,11 +288,15 @@ function SettingsTab() {
     if (target && !(Number.isFinite(Number(target)) && Number(target) > 0)) next.target = s.admin.targetInvalid;
     const hour = f.report_hour.trim();
     if (hour && !(/^\d+$/.test(hour) && Number(hour) >= 0 && Number(hour) <= 23)) next.hour = s.admin.hourInvalid;
+    const aq = f.aq.trim(), at = f.at.trim();
+    if (aq && !/^\d+$/.test(aq)) next.aq = s.admin.capInvalid;
+    if (at && !/^\d+$/.test(at)) next.at = s.admin.capInvalid;
     setErrs(next);
-    if (next.target || next.hour) return;
+    if (next.target || next.hour || next.aq || next.at) return;
     save.mutate({
       currency: f.currency.trim() || null, daily_target: target || null, owner_name: f.owner_name.trim() || null,
       pharmacy_name: f.pharmacy_name.trim() || null, report_hour: hour ? Number(hour) : null,
+      assistant_daily_questions: aq ? Number(aq) : null, assistant_daily_tokens: at ? Number(at) : null,
     }, {
       onSuccess: (r) => { qc.setQueryData(["settings"], r); qc.invalidateQueries(); toast(s.admin.settingsSaved); },
       onError: (x) => setErrs({ form: x instanceof ApiError && x.status === 422 ? s.admin.settingsInvalid : s.admin.actionFailed }),
@@ -315,6 +319,14 @@ function SettingsTab() {
           <div>
             <Field id="set-hour" label={s.admin.reportHour} hint={s.admin.reportHourHint} inputMode="numeric" value={f.report_hour} onChange={set("report_hour")} autoComplete="off" aria-invalid={!!errs.hour} />
             {errs.hour ? <p role="alert" className="mt-1 text-[13px] text-danger">{errs.hour}</p> : null}
+          </div>
+          <div>
+            <Field id="set-aq" label={s.admin.assistantQuestions} hint={s.admin.assistantQuestionsHint} inputMode="numeric" value={f.aq} onChange={set("aq")} autoComplete="off" aria-invalid={!!errs.aq} />
+            {errs.aq ? <p role="alert" className="mt-1 text-[13px] text-danger">{errs.aq}</p> : null}
+          </div>
+          <div>
+            <Field id="set-at" label={s.admin.assistantTokens} hint={s.admin.assistantTokensHint} inputMode="numeric" value={f.at} onChange={set("at")} autoComplete="off" aria-invalid={!!errs.at} />
+            {errs.at ? <p role="alert" className="mt-1 text-[13px] text-danger">{errs.at}</p> : null}
           </div>
           {errs.form ? <p role="alert" className="rounded-xl bg-danger-bg p-3 text-[13px] text-danger sm:col-span-2">{errs.form}</p> : null}
           <div className="sm:col-span-2"><button type="submit" disabled={save.isPending} className={primaryBtn}>{save.isPending ? s.admin.saving : s.admin.saveSettings}</button></div>

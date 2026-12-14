@@ -34,6 +34,8 @@ export const auth = {
   backupLateWhy: (when: string) => `The last good backup was ${when}. If the computer fails, newer data could be lost.`,
   backupFailTitle: "The last backup failed",
   backupFailWhy: (err: string) => `The nightly backup did not finish (${err}). If the computer fails, newer data could be lost.`,
+  backupCopyTitle: "Second backup copy failed",
+  backupCopyWhy: (err: string) => `The backup was made, but it was not copied to the second place. Details: ${err}. If the computer fails, the only copy is on that computer.`,
   backupAction: "What to do: ask the owner to open Admin, then Backups, and press Back up now. If it fails again, check the backup folder and its free space.",
   backupUnknownWhen: "a long time ago",
 };

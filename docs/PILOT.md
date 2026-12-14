@@ -30,13 +30,15 @@ Use a private network (Tailscale) or a Cloudflare Tunnel. Never open router port
 
 ## Backups and restore
 - A backup runs every night at 03:00 and keeps the newest copies (`BACKUP_KEEP_COUNT`). Files are in the `backups` Docker volume (`/app/backups` inside the backend container). A failed or late backup shows as a banner and in Admin > Backups.
-- Copy the files to a second place regularly (external drive). Cloud upload is not built.
+- Second copy: set `BACKUP_COPY_HOST_DIR` in `.env` to a USB drive or network share path, then `docker compose up -d`. Every good backup is copied there and the same number is kept. If the drive is missing or full the backup itself still succeeds, but the screen shows a "second copy failed" warning. Cloud upload is not built.
+- Encryption: make a key pair on ANOTHER computer with `age-keygen -o owner-key.txt`. Put only the public line (`age1...`) in `.env` as `BACKUP_AGE_RECIPIENT`. Print or store `owner-key.txt` offline. Backups then end in `.dump.age`. **Lose the key file and the encrypted backups cannot be opened.** Test a restore with the key before relying on it.
 - Restore into a NEW, EMPTY database, never over the live one (the tool refuses):
   ```bash
   docker compose exec db psql -U companion -d postgres -c "create database restore_check"
   docker compose run --rm backend python -m app.backup restore /app/backups/FILE.dump \
     postgresql://USER:PASSWORD@db:5432/restore_check
   ```
+  For an encrypted file (`.dump.age`) add the key file as a last argument, mounted into the container for the restore only (for example `-v /path/owner-key.txt:/key.txt:ro` and `/key.txt` at the end of the command).
   Do a restore test once during the pilot and write down the date.
 - Agree in writing how long the data is kept [placeholder].
 

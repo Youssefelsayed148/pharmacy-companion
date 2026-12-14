@@ -23,6 +23,7 @@ export const assistant = {
   thinking: "Looking...",
   chatRefused: "I can't answer that.",
   chatFailed: "The assistant could not answer just now. Try again, or use the buttons below.",
+  chatLimit: "You have reached today's limit for free-text questions. Use the buttons below, or try again tomorrow.",
   chatOff: "Free-text questions are switched off. Use the buttons below.",
   basedOn: (topics: string) => `Based on: ${topics}`,
   tools: {
