@@ -9,15 +9,15 @@ Nothing in this repo ever writes to the legacy database.
 
 ## Quick start (development, FAKE data, one command)
 ```bash
-cp .env.example .env     # set random passwords; add COMPOSE_PROFILES=dev (and DB_HOST_PORT=5433 if port 5432 is taken)
+cp .env.example .env     # set random passwords; set COMPOSE_PROFILES=dev (and DB_HOST_PORT=5433 if port 5432 is taken)
 docker compose up -d --build --wait
 ```
 With the `dev` profile, a one-shot `bootstrap` service loads the fake legacy data, syncs, computes alerts and creates the owner `tester`. It skips whatever already exists, so running the command again is safe. Open `http://localhost:8080`. The password is `DEV_OWNER_PASSWORD` from `.env`, or a random one printed once by `docker compose logs bootstrap`. A real pharmacy install does not enable the profile: `docker compose up -d --build db backend frontend` (see `docs/PILOT.md`). Stop with `docker compose down`; add `-v` only to wipe the data.
 
 ## Run
 ```bash
-cp .env.example .env        # then edit the password (keep DATABASE_URL in step)
-docker compose up --build
+cp .env.example .env        # then edit the passwords (keep the URLs in step); see Quick start above
+docker compose up -d --build --wait
 curl localhost:8000/health  # {"status":"ok"}
 ```
 The backend runs `alembic upgrade head` on start. The dashboard is served by the `frontend` service at `http://localhost:${FRONTEND_PORT:-8080}` (nginx; it proxies `/api/` to the backend). Daily PDF reports are written to the `reports` volume.
@@ -78,7 +78,7 @@ Everything except `/health` needs a login. Roles: cashier (Home, Expiry, Stock, 
 ```bash
 docker compose run --rm -it backend python -m app.auth create-owner OWNER_NAME
 ```
-`AUTH_REQUIRED=false` is for local development only. A nightly backup (03:00) writes a `pg_dump` copy into the `backups` volume; failures show as a banner and in Admin. Restore into a new, empty database: `python -m app.backup restore FILE DATABASE_URL`. Orders export to CSV or Excel. Install, phone access, day-one tests and restore steps are in `docs/PILOT.md`; `scripts/verify_compose.sh` checks the Docker stack (never run yet). See `docs/REPORT_PHASE_6.md`.
+`AUTH_REQUIRED=false` is for local development only. A nightly backup (03:00) writes a `pg_dump` copy into the `backups` volume; failures show as a banner and in Admin. Restore into a new, empty database: `python -m app.backup restore FILE DATABASE_URL`. Orders export to CSV or Excel. Install, phone access, day-one tests and restore steps are in `docs/PILOT.md`; `scripts/verify_compose.sh` checks the Docker stack (start, login, nginx proxy, backup and restore). See `docs/REPORT_PHASE_6.md`.
 
 ## Backup safety and assistant caps (Phase 7)
 Optional: `BACKUP_AGE_RECIPIENT` encrypts backups with `age` (keep the private key offline), `BACKUP_COPY_HOST_DIR` makes a second copy on a USB drive or share. Free-text assistant questions are capped per person per day (Admin > Settings). The cashier no longer sees order totals in assistant answers. See `docs/REPORT_PHASE_7.md` and `docs/PILOT.md`.

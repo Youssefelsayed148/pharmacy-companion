@@ -43,4 +43,4 @@ Use a private network (Tailscale) or a Cloudflare Tunnel. Never open router port
 - Agree in writing how long the data is kept [placeholder].
 
 ## Checking Docker itself
-`scripts/verify_compose.sh` starts the stack with FAKE data and checks the main parts. It has never been run (no Docker in the build container): run it on a machine with Docker before the visit and fix what it finds.
+`scripts/verify_compose.sh` starts the stack with FAKE data and checks the main parts. It was run once on a development PC (2026-12-17) and passed: start, login required, nginx proxy, backup, restore. It uses the `dev` bootstrap, which a real install does not enable. Run it again on the pharmacy PC before the visit, with FAKE data only.

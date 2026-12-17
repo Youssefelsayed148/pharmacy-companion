@@ -1,6 +1,6 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-14 (end of Phase 7 session)
+Last updated: 2026-12-17 (Claude Code: local Docker run, `daily.py` stand-in, one-command start; stopped before the push to GitHub, see Blockers)
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -29,7 +29,7 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 - [x] Step 3, mapping format and loader: `mappings/fake_legacy.yaml`, validation that names every missing or unknown field, `mapping_version` table (migration 0002)
 - [x] Step 4, read-only adapter, delta sync (idempotent, small batches, cursor per table), `sync_run` log, APScheduler (fast in opening hours, slow at night, backoff), `GET /sync/status` (migration 0003; added `sync_cursor` table, not in the original spec list)
 - [x] Step 5, nightly 7-day reconciliation (re-pull, remove vanished rows, compare daily sales totals, mismatch fails the run) and 4 tests (reconciliation total, idempotence, read-only login, failed sync visible)
-- Checked on throwaway PostgreSQL 16 clusters: 4 tests pass; live run picked up simulated sales within seconds. NOT run: `docker compose up` (no Docker daemon in the build container), so the Compose files for `legacy_db`, `fake_legacy_tools` and the backend wiring are untested.
+- Checked on throwaway PostgreSQL 16 clusters: 4 tests pass; live run picked up simulated sales within seconds. NOT run: `docker compose up` (no Docker daemon in the build container), so the Compose files were untested at that point (since run: see "Local Docker run" below).
 - [x] Phase 2, alerts (migration 0004: `alert`, `alert_action`, `settings`): expiry with value at risk, expired/30/60/90 windows and "likely unsold"; shortages with suggested reorder quantities and estimated cost; dead stock; alert engine (idempotent, keeps staff actions); API `/alerts`, `/alerts/summary`, `/alerts/{id}/actions`, `/orders/suggestions`, `/orders/export.csv`; scheduler runs rules after changed syncs, hourly and nightly. 8 tests pass, checked on throwaway PostgreSQL 16 (Docker still not run). On the fake data: 158 expiry alerts, 18 shortages, 0 dead-stock items.
 - [x] Report for Phases 1 and 2: `docs/REPORT_PHASE_1_2.md`
 - [x] Phase 3 (steps 7 to 10), dashboard: backend additions (migration 0005: `kpi_snapshot`, `order_draft`, `report_run`; endpoints for settings, sales, KPIs, stock, search, assistant, reports, SSE events, order approval; daily PDF with ReportLab, job at 21:00; documented in `docs/API.md`); frontend (Vite, React, TypeScript, Tailwind v4 on the theme variables, Radix plus cmdk, Recharts): Home, Expiry, Orders, Stock, Daily report, assistant, item drawer, Ctrl+K palette, light/dark, phone layout, PWA, nginx `frontend` service in Compose. 11 backend tests pass. Axe-core clean on 6 routes x light/dark x desktop/phone; 19 browser behavior checks pass. Report: `docs/REPORT_PHASE_3.md`.
@@ -38,7 +38,7 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 - [x] Phase 6, pilot readiness (migration 0009): login with argon2 passwords and server-side sessions (lockout after 5 failures), roles cashier/pharmacist/owner enforced on every route, actor taken from the login, append-only activity log, Admin screen (Users, Activity, Backups, Settings), nightly `pg_dump` backups with retention, failure banner and a restore tool, Excel export for orders, `docs/PILOT.md`, `scripts/verify_compose.sh`. 42 backend tests pass (15 new in `tests/test_security.py`, real pg_dump/pg_restore); axe-core clean on 160 states; 38 browser checks pass. Report: `docs/REPORT_PHASE_6.md`.
 - [x] Phase 7, safer backups and assistant caps (migration 0010): optional `age`-encrypted backups (public key on the PC, private key offline), optional second backup copy with a warning state, cashier no longer sees order totals in assistant answers, per-person daily question and token caps (owner-editable). 50 backend tests pass (8 new in `tests/test_phase7.py`), 8 mutation checks caught, browser check in English and Arabic. Report: `docs/REPORT_PHASE_7.md`.
 
-- [x] Local Docker run (2026-12-17): `verify_compose.sh` found two blockers. (1) `.gitignore` line `reports/` also matched `backend/app/reports/`, so `daily.py` was never committed and the backend could not start. Replaced by `/reports/`; `backend/app/reports/daily.py` is now a STAND-IN rewritten from `docs/API.md` and the callers (same function names and JSON, new PDF layout), not the original. Its own pytest test was not run. (2) host port 5432 was taken: compose now uses `${DB_HOST_PORT:-5432}`. One-command start: backend healthcheck, `bootstrap` service in profile `dev` (`scripts/bootstrap.py`), frontend waits for it (`required: false`). Checked on a clean throwaway project (19 s) and on a re-run (all steps skipped). `verify_compose.sh` was NOT re-run to the end: its interactive owner step needs a terminal, and it still starts the stack with the old command.
+- [x] Local Docker run (2026-12-17): `verify_compose.sh` found two blockers. (1) `.gitignore` line `reports/` also matched `backend/app/reports/`, so `daily.py` was never committed and the backend could not start. Replaced by `/reports/`; `backend/app/reports/daily.py` is now a STAND-IN rewritten from `docs/API.md` and the callers (same function names and JSON, new PDF layout), not the original. Its own pytest test was not run. (2) host port 5432 was taken: compose now uses `${DB_HOST_PORT:-5432}`. One-command start: backend healthcheck, `bootstrap` service in profile `dev` (`scripts/bootstrap.py`), frontend waits for it (`required: false`). Checked on a clean throwaway project (19 s) and on a re-run (all steps skipped). `verify_compose.sh` was rewritten (non-interactive, uses the bootstrap) and passes end to end: start, 401 without login, nginx `/api` proxy, backup, and restore into a throwaway database (300 items back). It found a third problem: the image's `pg_dump` 17 writes `SET transaction_timeout`, which the postgres:16 server rejects, so every restore failed. `backup.py` now ignores that one known error and still fails on any other (the repo's pytest for backups was not re-run).
 
 ## In progress
 - [ ] Nothing. Phases 1 to 7 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
@@ -46,7 +46,7 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 ## Next
 1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
 1b. Decide with the owner: the expected cash depends on the cashier typing the card/non-cash total (legacy has no payment type yet); the role split; how long to keep backups and data
-2. Run `scripts/verify_compose.sh` on a machine with Docker (never run: db, legacy_db, backend, frontend, volumes, the trixie base image with pg_dump 17, nginx)
+2. Done on a development PC (see "Local Docker run"). Still to do: run `scripts/verify_compose.sh` once on the pharmacy PC, and re-run the backend pytest suite after the `daily.py` stand-in and the `backup.py` change
 3. Test the discovery script on a normal PC before the visit
 4. Owner inputs: lead time and cover days (placeholders `[3]` and `[14]`), dead-stock window (90), currency, daily target, owner and pharmacy names
 5. Later, not started: invoice reading from photos with staff approval (needs the owner's written agreement), per-address login limits, a data-retention job (activity log, sessions, sync runs), payment type from sync (waits on the real database), cloud backup upload
@@ -61,7 +61,7 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 - Price, duration and pilot success numbers (set with the owner after the audit)
 
 ## Known limits (Phase 3)
-- Docker and Compose untested, including the nginx frontend and the `reports` volume.
+- Docker, Compose and nginx now run (2026-12-17); the `reports` volume was not checked after a 21:00 job.
 - The daily-report job (21:00) is registered but has never fired; PDF generation was run by hand and by test.
 - SSE assumes one backend process; tested with one client.
 - The fake data has 0 dead-stock items, so dead-stock screens were not seen with data.
@@ -72,7 +72,7 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 - The build warns about a chunk over 500 kB.
 
 ## Known limits (Phase 4)
-- Docker untested. Shift times assume the backend and database share a timezone.
+- Shift times assume the backend and database share a timezone.
 - Non-cash total is typed by the cashier at close; once the real legacy payment data is known it can be read from sync.
 - Voids are owner-only and keep the row.
 - The 91+ day ageing bucket is covered by a unit-level check only, not in the browser. A backend restart in the middle of a shift was not tested.
@@ -85,7 +85,7 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 - No per-user limit or cost cap on assistant questions; tokens are logged in `assistant_run`.
 
 ## Known limits (Phase 6)
-- Docker, Compose, nginx and the backup tool inside the container (Debian 13 base, pg_dump 17 against the postgres:16 server) were never run. Backups were tested with the local pg_dump and pg_restore only.
+- Docker, Compose, nginx and the backup tool inside the container now run (2026-12-17): backup and restore pass. The pg_dump 17 client against the postgres:16 server needs the `transaction_timeout` workaround in `backup.py`; a matching 16 client would be cleaner.
 - Backups stay on the same PC unless copied by hand; no off-site copy, no encryption of the dump files (mode 600 only; disk encryption is the plan, see PILOT.md).
 - Sessions last 12 hours (`SESSION_HOURS`) and there is no password-reset email: the owner resets passwords. The login lockout is per username, not per address.
 - CSRF protection relies on SameSite=Lax cookies and JSON bodies; there is no separate token.
@@ -93,10 +93,10 @@ Last updated: 2026-12-14 (end of Phase 7 session)
 - Arabic wording for the new screens is a first draft. On phone the Users table scrolls sideways.
 
 ## Known limits (Phase 7)
-- Docker (image with `age`), a real USB drive or share, and a real model call were not tried. The token cap is checked before a question, so one long answer can pass it once. Encrypted backups cannot be opened without the private key file.
+- The image with `age` was not used for an encrypted backup in Docker, a real USB drive or share, and a real model call were not tried. The token cap is checked before a question, so one long answer can pass it once. Encrypted backups cannot be opened without the private key file.
 - axe-core was not re-run for the new Settings fields and banner text.
 
 ## Notes for the next session
-- Run `docker compose up --build` once on a machine with Docker and confirm the stack (`legacy_db`, backend, `fake_legacy_tools`).
+- Done on a development PC: `docker compose up -d --build --wait` with `COMPOSE_PROFILES=dev` starts everything. Next: run the backend tests, and ask for the original `daily.py` (the current one is a stand-in).
 - Known limits: rows committed late with an older modified date are missed by the fast poll and caught by the nightly reconciliation. Only sale and purchase lines are re-checked by date; the likely-unsold rate is per item and applies to every batch of that item (as SPEC writes it); the "failure alert" in Phase 1 is the `sync_run` record plus `/sync/status` (the `alert` table and dashboard banner come later).
 - When the real database is known, only the adapter and the mapping file should need to change.

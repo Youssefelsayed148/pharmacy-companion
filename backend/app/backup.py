@@ -149,6 +149,9 @@ def status() -> dict:
             "last_error": last.error if last and last.error else None}
 
 
+BENIGN_RESTORE_ERROR = 'unrecognized configuration parameter "transaction_timeout"'
+
+
 def restore(dump_file: str, target_url: str, live_url: str | None = None, identity_file: str | None = None) -> None:
     """Restore a dump into an EMPTY database. Refuses the live database and any database that has tables.
     A .age file needs the owner's private key file (identity_file); it is decrypted into a private temp folder."""
@@ -176,7 +179,11 @@ def restore(dump_file: str, target_url: str, live_url: str | None = None, identi
         proc = subprocess.run(["pg_restore", "--no-owner", "-d", db, *args, source], env=env,
                               capture_output=True, text=True, timeout=1800)
     if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip()[-500:])
+        # The image's pg_dump/pg_restore is version 17, the server is 16: the dump starts with
+        # `SET transaction_timeout`, which a 16 server rejects. That one error is harmless; any other fails.
+        errors = [line for line in proc.stderr.splitlines() if "error:" in line]
+        if not errors or any(BENIGN_RESTORE_ERROR not in line for line in errors):
+            raise RuntimeError(proc.stderr.strip()[-500:])
 
 
 def main(argv: list[str]) -> int:
