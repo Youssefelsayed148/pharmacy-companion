@@ -19,7 +19,7 @@ dist/
 backups/
 
 # Generated daily reports
-reports/
+/reports/
 frontend/tsconfig.tsbuildinfo
 
 # optional second backup copy (host folder mounted by docker compose)

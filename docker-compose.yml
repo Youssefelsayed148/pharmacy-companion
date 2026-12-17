@@ -8,7 +8,7 @@ services:
     volumes:
       - companion_pgdata:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -68,11 +68,23 @@ services:
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
 
   frontend:
     build: ./frontend
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+      # With the "dev" profile, the dashboard counts as ready only after the fake data and owner exist, so
+      # `up --wait` returns when everything is usable. Ignored when the profile is off (real installs).
+      bootstrap:
+        condition: service_completed_successfully
+        required: false
     ports:
       - "${FRONTEND_PORT:-8080}:80"
 
@@ -89,6 +101,33 @@ services:
     depends_on:
       legacy_db:
         condition: service_healthy
+
+  # DEVELOPMENT ONLY (profile "dev"): loads FAKE data, syncs, and creates a first owner, once. Safe to re-run.
+  # Set COMPOSE_PROFILES=dev in .env so that `docker compose up -d --build --wait` does everything.
+  # A real pharmacy install does not enable this profile: `docker compose up -d --build db backend frontend`.
+  bootstrap:
+    profiles: ["dev"]
+    build: ./backend
+    command: python /bootstrap.py
+    environment:
+      PYTHONPATH: /app
+      DATABASE_URL: ${DATABASE_URL}
+      LEGACY_DB_URL: ${LEGACY_DB_URL}
+      LEGACY_ADMIN_URL: ${LEGACY_ADMIN_URL}
+      LEGACY_RO_PASSWORD: ${LEGACY_RO_PASSWORD}
+      MAPPING_PATH: /app/mappings/fake_legacy.yaml
+      REPORTS_DIR: /app/reports
+      DEV_OWNER_USERNAME: ${DEV_OWNER_USERNAME:-tester}
+      DEV_OWNER_PASSWORD: ${DEV_OWNER_PASSWORD:-}
+      FRONTEND_PORT: ${FRONTEND_PORT:-8080}
+    volumes:
+      - ./scripts/bootstrap.py:/bootstrap.py:ro
+      - ./fake_legacy:/fake_legacy:ro
+      - ./mappings:/app/mappings:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   reports:

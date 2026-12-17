@@ -7,6 +7,13 @@ Nothing in this repo ever writes to the legacy database.
 ## Layout
 `backend/` FastAPI app and Alembic migrations, `frontend/` React dashboard (Vite, TypeScript, Tailwind v4), `fake_legacy/` generated fake pharmacy data, `mappings/` per-pharmacy YAML mappings, `docs/` the spec.
 
+## Quick start (development, FAKE data, one command)
+```bash
+cp .env.example .env     # set random passwords; add COMPOSE_PROFILES=dev (and DB_HOST_PORT=5433 if port 5432 is taken)
+docker compose up -d --build --wait
+```
+With the `dev` profile, a one-shot `bootstrap` service loads the fake legacy data, syncs, computes alerts and creates the owner `tester`. It skips whatever already exists, so running the command again is safe. Open `http://localhost:8080`. The password is `DEV_OWNER_PASSWORD` from `.env`, or a random one printed once by `docker compose logs bootstrap`. A real pharmacy install does not enable the profile: `docker compose up -d --build db backend frontend` (see `docs/PILOT.md`). Stop with `docker compose down`; add `-v` only to wipe the data.
+
 ## Run
 ```bash
 cp .env.example .env        # then edit the password (keep DATABASE_URL in step)
