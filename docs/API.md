@@ -118,3 +118,14 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
   (`returned|moved|discounted|written_off|ordered|not_needed|other`); `GET /alerts/{id}/actions` is the history.
 - `/alerts/summary`: `likely_unsold_value` is null when unknown for every batch; `unsold_unknown` counts unknown batches.
 - `/stock?tab=over`. `/settings` adds `rate_window_days`, `lead_time_days`, `cover_days`, `overstock_days`, `dead_stock_days`.
+
+## v2: orders
+- `GET /orders/suggestions`: lines add `reason`, `on_order_qty`, `needed_qty`, `pack_size`, `min_order_qty`, `days_of_cover`,
+  `other_prices`, and `over_budget` when a budget is set. Groups add `rule`.
+- `POST /orders/approve?format=` `{request_id, supplier_source_id, lines:[{item_source_id, qty, est_unit_cost, on_order_qty}]}`.
+  The same `request_id` returns the same order; 409 when the id was used for other content, or the cost or on-order
+  quantity changed.
+- `GET /orders` history with `state` (`waiting|partly_received|received|late|cancelled|closed|untracked`), receipts and events.
+- `GET /orders/{id}/export?format=`, `POST /orders/{id}/cancel` (409 when part arrived), `POST /orders/{id}/close`.
+- `GET /orders/budget`, `PUT /orders/suppliers/{id}/rule` `{lead_time_days, min_order_value}`.
+- `/settings` adds `on_order_days` and `monthly_purchase_budget` (null for a cashier). Module `price_comparison` is off by default.

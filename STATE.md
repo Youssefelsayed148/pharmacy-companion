@@ -12,6 +12,7 @@ branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without
   **blocked**. Source load: **built, not validated**.
 - [x] Phase 2, inventory: see `docs/REPORT_V2_PHASE_2.md`. 70 tests pass. Forecast quality: **built, not validated**.
   SPEC section 7 wording is proposed in the report and waits for approval.
+- [x] Phase 3, procurement: see `docs/REPORT_V2_PHASE_3.md`. 80 tests pass. Time saved: **blocked** (needs staff).
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
