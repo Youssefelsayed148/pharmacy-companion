@@ -6,7 +6,7 @@ export const source = {
   features: {
     expiry: "Expiry center", shortage: "Shortage alerts", orders: "Orders", price_comparison: "Supplier price comparison (switch on only after checking that costs are per the same unit)", dead_stock: "Dead stock", overstock: "Too much stock", sales: "Sales figures",
     reports: "Daily report", closing: "Shift closing", credit: "Customer credit", dues: "Supplier dues",
-    assistant: "Fixed assistant questions", ai_assistant: "Free-text assistant (AI)", telegram: "Telegram report",
+    assistant: "Fixed assistant questions", ai_assistant: "Free-text assistant (AI)", telegram: "Telegram report", tasks: "Tasks",
   } as Record<string, string>,
   reason: (r: string): string =>
     r === "source" ? "The pharmacy system does not provide the data" : r === "deployment" ? "Switched off for this installation"

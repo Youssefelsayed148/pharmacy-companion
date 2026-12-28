@@ -25,6 +25,7 @@ const icons: Record<string, string> = {
   closing: "M4 6h16v12H4zM4 10h16M8 15h3",
   credit: "M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M12 14v3M10.5 15.5h3",
   dues: "M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8",
+  tasks: "M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8",
   admin: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
 };
 export function Icon({ name }: { name: string }) {

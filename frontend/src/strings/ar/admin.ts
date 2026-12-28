@@ -76,6 +76,8 @@ export const admin: Strings["admin"] = {
     order_suggestions_exported: "تصدير اقتراحات الطلب",
     report_pdf_downloaded: "تنزيل التقرير اليومي",
     telegram_daily_sent: "إرسال التقرير اليومي إلى تيليجرام",
+    task_created: "إضافة مهمة", task_changed: "تغيير مهمة", task_done: "إنهاء مهمة", task_cancelled: "إلغاء مهمة", draft_dismissed: "تجاهل مسودة من المساعد",
+    automation_changed: "تغيير الأتمتة", message_retried: "إعادة إرسال رسالة",
     settings_changed: "تغيير الإعدادات",
     features_changed: "تغيير الميزات",
     backup_run: "نسخة احتياطية",

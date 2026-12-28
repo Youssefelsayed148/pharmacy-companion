@@ -29,6 +29,8 @@ export const assistant = {
   tools: {
     get_sales: "sales", get_expiring: "expiring stock", get_shortages: "items below minimum", get_dead_stock: "dead stock",
     find_item: "item lookup", get_customer_credit: "customer credit totals", get_supplier_dues: "supplier dues",
+    get_running_out: "items running out", get_overstock: "too much stock", explain_item_risk: "item risk", get_period_summary: "period report",
+    get_orders_on_the_way: "orders on their way", get_purchase_budget: "purchasing budget", draft_task: "task draft", draft_order: "order draft",
   } as Record<string, string>,
   answer: {
     expiring: (d: D, cur: string | null) => {

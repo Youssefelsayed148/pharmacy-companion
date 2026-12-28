@@ -3,7 +3,7 @@ import { api } from "./api";
 
 export type FeatureName =
   | "expiry" | "shortage" | "orders" | "price_comparison" | "dead_stock" | "overstock" | "sales" | "reports" | "closing" | "credit" | "dues"
-  | "assistant" | "ai_assistant" | "telegram";
+  | "assistant" | "ai_assistant" | "telegram" | "tasks";
 export type Features = Record<FeatureName, { enabled: boolean; reason: string | null }>;
 
 export const useFeatures = () => useQuery({ queryKey: ["features"], queryFn: () => api<Features>("/features"), staleTime: 30_000 });

@@ -3,10 +3,11 @@ import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useOn, type FeatureName } from "../lib/features";
 import { useAsk, useChat, useNotificationStatus, useSettings } from "../lib/queries";
-import type { AssistantKind, ChatTurn } from "../lib/types";
+import type { AssistantKind, ChatAnswer, ChatTurn } from "../lib/types";
 import { s } from "../strings";
+import { AnswerNotes } from "./AnswerNotes";
 
-interface Msg { id: number; from: "you" | "bot"; text: string; basedOn?: string; plain?: boolean }
+interface Msg { id: number; from: "you" | "bot"; text: string; basedOn?: string; plain?: boolean; answer?: ChatAnswer }
 const KINDS: AssistantKind[] = ["expiring", "order", "sales_today", "dead_stock"];
 const NEEDS: Record<AssistantKind, FeatureName> = { expiring: "expiry", order: "orders", sales_today: "sales", dead_stock: "dead_stock" };
 
@@ -61,11 +62,11 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
     push("you", question);
     chat.mutate({ question, history }, {
       onSuccess: (a) => {
-        if (a.refused || !a.answer) { push("bot", s.assistant.chatRefused, { plain: true }); return; }
+        if (a.refused || !a.answer) { push("bot", a.reason === "clinical" ? s.automation.clinical : s.assistant.chatRefused, { plain: true }); return; }
         const topics = [...new Set(a.tools_used.map((u) => s.assistant.tools[u.name] ?? u.name))].join(", ");
-        push("bot", a.answer, topics ? { basedOn: s.assistant.basedOn(topics) } : {});
+        push("bot", a.answer, { answer: a, ...(topics ? { basedOn: s.assistant.basedOn(topics) } : {}) });
       },
-      onError: (e) => push("bot", e instanceof ApiError && e.status === 503 ? s.assistant.chatOff : e instanceof ApiError && e.status === 429 ? s.assistant.chatLimit : s.assistant.chatFailed, { plain: true }),
+      onError: (e) => push("bot", e instanceof ApiError && e.status === 503 ? s.assistant.chatOff : e instanceof ApiError && e.status === 429 ? (e.detail.startsWith("Monthly") ? s.automation.monthLimit : s.assistant.chatLimit) : s.assistant.chatFailed, { plain: true }),
     });
   };
   return (
@@ -80,6 +81,7 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
             {/* Plain text only (never HTML). dir="auto" lets an Arabic or English answer align itself. */}
             <div dir="auto" className="whitespace-pre-wrap">{m.id === 0 ? (aiOn ? s.assistant.welcomeChat : s.assistant.welcome) : m.text}</div>
             {m.basedOn ? <div className="mt-1.5 text-xs text-muted">{m.basedOn}</div> : null}
+            {m.answer ? <AnswerNotes a={m.answer} /> : null}
           </div>
         ))}
         {(ask.isPending || chat.isPending) && <div className="self-start rounded-2xl bg-surface2 px-3.5 py-2.5 text-sm text-muted">{s.assistant.thinking}</div>}

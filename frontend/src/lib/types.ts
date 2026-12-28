@@ -184,7 +184,10 @@ export interface UnbilledPurchase { purchase_no: string; supplier_source_id: str
 
 // Phase 5
 export interface NotificationStatus { telegram_configured: boolean; ai_enabled: boolean }
-export interface ChatAnswer { answer: string | null; tools_used: { name: string; input: unknown }[]; refused: boolean }
+export interface ChatAnswer {
+  answer: string | null; tools_used: { name: string; input: unknown }[]; refused: boolean; reason: "clinical" | "model" | null;
+  unverified_numbers: string[]; data_until: string | null; stale: boolean; drafts: { id: number }[];
+}
 export interface ChatTurn { role: "user" | "assistant"; content: string }
 
 // Phase 6: login, users, activity, backups

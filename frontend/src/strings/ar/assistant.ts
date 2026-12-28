@@ -28,6 +28,8 @@ export const assistant: Strings["assistant"] = {
   tools: {
     get_sales: "المبيعات", get_expiring: "المخزون قريب الانتهاء", get_shortages: "الأصناف تحت الحد الأدنى", get_dead_stock: "المخزون الراكد",
     find_item: "البحث عن صنف", get_customer_credit: "إجمالي آجل العملاء", get_supplier_dues: "مستحقات الموردين",
+    get_running_out: "أصناف توشك على النفاد", get_overstock: "المخزون الزائد", explain_item_risk: "خطر الصنف", get_period_summary: "تقرير الفترة",
+    get_orders_on_the_way: "الطلبيات في الطريق", get_purchase_budget: "ميزانية المشتريات", draft_task: "مسودة مهمة", draft_order: "مسودة طلبية",
   },
   answer: {
     expiring: (d, cur) => {
