@@ -4,9 +4,14 @@
 # It touches only this project's containers and a throwaway database `restore_check`; it never runs `down -v`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-docker() { MSYS_NO_PATHCONV=1 command docker "$@"; }   # Git Bash on Windows would otherwise rewrite /app/... paths
-[ -f .env ] || { cp .env.example .env; echo "Created .env from .env.example (placeholders). Edit it for real use."; }
-set -a; . ./.env; set +a
+# ENV_FILE and COMPOSE_PROJECT_NAME let a check run beside an existing stack without touching it.
+ENV_FILE="${ENV_FILE:-.env}"
+docker() {
+  if [ "$1" = compose ]; then shift; MSYS_NO_PATHCONV=1 command docker compose --env-file "$ENV_FILE" "$@"
+  else MSYS_NO_PATHCONV=1 command docker "$@"; fi
+}   # Git Bash on Windows would otherwise rewrite /app/... paths
+[ -f "$ENV_FILE" ] || { cp .env.example "$ENV_FILE"; echo "Created .env from .env.example (placeholders). Edit it for real use."; }
+set -a; . "$(realpath "$ENV_FILE")"; set +a
 export COMPOSE_PROFILES="${COMPOSE_PROFILES:-dev}"   # dev = the fake-data bootstrap service
 PORT="${BACKEND_PORT:-8000}"; FRONT="${FRONTEND_PORT:-8080}"
 PGU="${POSTGRES_USER:-companion}"
@@ -28,6 +33,13 @@ if [ -n "${DEV_OWNER_PASSWORD:-}" ]; then
     -d "{\"username\":\"${DEV_OWNER_USERNAME:-tester}\",\"password\":\"$DEV_OWNER_PASSWORD\"}" "localhost:$PORT/auth/login")
   [ "$code" = "200" ] || fail "owner login returned $code"
   echo "owner login: ok"
+  jar=$(mktemp)
+  curl -fs -c "$jar" -H 'Content-Type: application/json' -o /dev/null \
+    -d "{\"username\":\"${DEV_OWNER_USERNAME:-tester}\",\"password\":\"$DEV_OWNER_PASSWORD\"}" "localhost:$PORT/auth/login"
+  magic=$(curl -fs -b "$jar" "localhost:$PORT/reports/daily.pdf" | head -c 4)
+  rm -f "$jar"
+  [ "$magic" = "%PDF" ] || fail "daily report PDF"
+  echo "daily report PDF: ok"
 else
   echo "owner login: not checked (DEV_OWNER_PASSWORD is empty; the password was printed once by the bootstrap)"
 fi
