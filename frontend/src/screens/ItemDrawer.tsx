@@ -31,7 +31,7 @@ function History({ id }: { id: number }) {
       {data?.length === 0 ? <p className="mt-1 text-muted">{d.historyEmpty}</p> : (
         <ul className="mt-1 flex flex-col gap-1">
           {data?.map((h) => (
-            <li key={h.created_at}>{dateTime(h.created_at)} · {d.actionNames[h.action] ?? h.action}{h.outcome ? `: ${s.expiry.outcomes[h.outcome] ?? h.outcome}` : ""}{h.actor ? ` · ${h.actor}` : ""}</li>
+            <li key={h.created_at}>{dateTime(h.created_at)} · {d.actionNames[h.action] ?? h.action}{h.assignee ? `: ${h.assignee}` : ""}{h.outcome ? `: ${s.expiry.outcomes[h.outcome] ?? h.outcome}` : ""}{h.actor ? ` · ${h.actor}` : ""}</li>
           ))}
         </ul>
       )}

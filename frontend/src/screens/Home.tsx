@@ -117,8 +117,11 @@ export function Home() {
 
   const openCount = insights.length + batchCards.length;
   const series = (sales?.series ?? []);
+  // A cashier with an open shift does not see today's sales, so the cash count stays blind.
+  const hidden = sales?.today.total === null;
   const bars: BarDatum[] = series.map((d, i) => ({
-    key: shortDate(d.date), axis: weekdayInitial(d.date), value: Number(d.total), highlight: i === series.length - 1, text: money(d.total, cur),
+    key: shortDate(d.date), axis: weekdayInitial(d.date), value: d.total === null ? null : Number(d.total), highlight: i === series.length - 1,
+    text: d.total === null ? s.home.salesHidden : money(d.total, cur),
   }));
   const horizons = summary ? (["0", "30", "60", "90"] as const).map((k) => ({ k, v: Number(summary.expiring_by_horizon[k].value_at_risk) })) : [];
   const maxH = Math.max(1, ...horizons.map((x) => x.v));
@@ -138,8 +141,8 @@ export function Home() {
       </div>
 
       <section aria-label="KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {on("sales") ? <KpiCard label={s.home.kpiSales} value={money(sales?.today.total, cur)} tone={salesTone} onClick={() => nav("/report")}
-          delta={change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.map((d) => Number(d.total))} sparkLabel={s.home.spark(s.home.kpiSales)} /> : null}
+        {on("sales") ? <KpiCard label={s.home.kpiSales} value={hidden ? s.home.salesHidden : money(sales?.today.total, cur)} tone={salesTone} onClick={() => nav(hidden ? "/closing" : "/report")}
+          delta={hidden ? s.home.salesHiddenDelta : change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.flatMap((d) => (d.total === null ? [] : [Number(d.total)]))} sparkLabel={s.home.spark(s.home.kpiSales)} /> : null}
         {on("expiry") ? <KpiCard label={s.home.kpiExpiring} value={money(expTotal, cur)} tone="warn" onClick={() => nav("/expiry")}
           delta={s.home.kpiExpiringDelta(expBatches)} series={hist(kpi?.expiring_value)} sparkLabel={s.home.spark(s.home.kpiExpiring)} /> : null}
         {on("shortage") ? <KpiCard label={s.home.kpiBelowMin} value={summary ? String(summary.items_below_minimum) : s.noValue} tone="danger" onClick={() => nav(money_ ? "/orders" : "/stock")}
@@ -163,7 +166,7 @@ export function Home() {
             {on("sales") ? <section className="min-w-[280px] flex-1 basis-72 rounded-[18px] border border-line bg-surface p-5 shadow-card">
               <h2 className="text-base font-bold">{s.home.salesChart}</h2>
               <div className="mt-3"><BarChart data={bars} caption={s.home.salesChart} columnLabel={s.home.salesColumn} valueLabel={s.home.salesValue} /></div>
-              <p className="mt-2.5 text-[13px] text-muted">{s.home.salesChartNote}</p>
+              <p className="mt-2.5 text-[13px] text-muted">{hidden ? s.home.salesHiddenNote : s.home.salesChartNote}</p>
             </section> : null}
             <section className="flex min-w-[280px] flex-1 basis-72 flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-5 shadow-card">
               <h2 className="text-base font-bold">{s.home.horizons}</h2>
@@ -179,7 +182,7 @@ export function Home() {
                     <ProgressRing pct={sales.target_pct} label={s.home.ringLabel(sales.target_pct)} />
                     <div><div className="text-[22px] font-extrabold">{s.home.ring(sales.target_pct)}</div><div className="text-[13px] text-muted">{s.home.ringCaption}</div></div>
                   </>
-                ) : <p className="text-[13px] text-muted">{s.home.targetUnset}</p>}
+                ) : <p className="text-[13px] text-muted">{hidden ? s.home.salesHiddenNote : s.home.targetUnset}</p>}
               </div>
             </section>
           </div>

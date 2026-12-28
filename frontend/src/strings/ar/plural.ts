@@ -11,4 +11,5 @@ export const days = (n: number) => plural(n, "يوم", "يومان", "أيام",
 export const batches = (n: number) => plural(n, "تشغيلة", "تشغيلتان", "تشغيلات", "تشغيلة");
 export const items = (n: number) => plural(n, "صنف", "صنفان", "أصناف", "صنفًا");
 export const suppliers = (n: number) => plural(n, "مورّد", "موردان", "موردين", "مورّدًا");
+export const shifts = (n: number) => plural(n, "وردية", "ورديتان", "ورديات", "وردية");
 export const customers = (n: number) => plural(n, "عميل", "عميلان", "عملاء", "عميلًا");

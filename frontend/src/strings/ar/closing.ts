@@ -42,5 +42,7 @@ export const closing: Strings["closing"] = {
   historyEmpty: "لم تُغلق أي وردية بعد.",
   cols: { closed: "وقت الإغلاق", by: "بواسطة", sales: "المبيعات", expected: "المتوقع", counted: "المعدود", diff: "الفرق" },
   historyCaption: "الورديات المغلقة، الأحدث أولًا",
+  incompleteChip: "المبيعات قد تكون ناقصة",
+  incompleteWhy: "لم تكن آخر المبيعات قد قُرئت عند إغلاق الوردية، لذلك قد تكون النقدية المتوقعة والفرق غير صحيحين.",
   unknownPerson: "-",
 };

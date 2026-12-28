@@ -44,8 +44,9 @@ export const assistant = {
       const lines = sup.map((x) => `${x.supplier_name}: ${x.lines} items, about ${money(x.est_total, cur)}`).join("; ");
       return `${d.items_below_minimum} items are below their minimum. Draft orders: ${lines}.`;
     },
-    sales_today: (d: D, cur: string | null) =>
-      `Sales today: ${money(d.today?.total, cur)} from ${d.today?.invoices ?? 0} invoices. Same weekday last week: ${money(d.same_day_last_week?.total, cur)} (${pct(d.change_pct ?? null)}).`,
+    sales_today: (d: D, cur: string | null) => d.today?.total === null
+      ? `Today's sales are hidden until the shift is closed. Same weekday last week: ${money(d.same_day_last_week?.total, cur)}.`
+      : `Sales today: ${money(d.today?.total, cur)} from ${d.today?.invoices ?? 0} invoices. Same weekday last week: ${money(d.same_day_last_week?.total, cur)} (${pct(d.change_pct ?? null)}).`,
     dead_stock: (d: D, cur: string | null) => {
       if (!d.items) return "No dead stock right now.";
       const top = (d.top ?? []).map((t) => `${t.item_name}: ${money(t.value_at_risk, cur)}`).join("; ");

@@ -31,6 +31,12 @@ export const expiry: Strings["expiry"] = {
   outcomeSave: "حفظ",
   outcomes: { returned: "أُرجعت للمورد", moved: "قُدّمت على الرف", discounted: "خُفّض سعرها", written_off: "أُعدمت", ordered: "تم الطلب", not_needed: "لا حاجة لشيء", other: "شيء آخر" },
   saveFailed: "تعذّر الحفظ. حاول مرة أخرى.",
+  assignLabel: "المسؤول",
+  assignNobody: "لا أحد",
+  assignFor: (name: string) => `المسؤول عن: ${name}`,
+  assignedToast: (who: string) => `تم الإسناد إلى ${who}.`,
+  mineLabel: "المُسند إليّ",
+  mineEmpty: "لا شيء مُسند إليك في هذا التبويب.",
   explainLabel: "لماذا",
   explain: (v) =>
     `بيع ${units(v.units)} في آخر ${days(v.windowDays)} (${v.rate} في اليوم)؛ المتبقي ${days(v.daysLeft)} × المعدل = حوالي ${units(v.soldBefore)} تُباع قبل الانتهاء؛ والمخزون ${v.quantity}.`,

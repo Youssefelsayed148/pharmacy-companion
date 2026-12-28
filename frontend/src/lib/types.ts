@@ -25,7 +25,7 @@ export interface Settings {
 
 export interface AlertPayload { [k: string]: unknown }
 export interface Alert {
-  id: number; kind: "expiry" | "shortage" | "stockout_risk" | "overstock" | "dead_stock"; horizon: number | null; status: string;
+  id: number; kind: "expiry" | "shortage" | "stockout_risk" | "overstock" | "dead_stock"; horizon: number | null; status: string; assignee: string | null;
   item_source_id: string; batch_source_id: string | null;
   value_at_risk: Money | null; likely_unsold_value: Money | null;
   snoozed_until: string | null; first_seen: string; payload: AlertPayload;
@@ -33,7 +33,8 @@ export interface Alert {
 export type Verdict = "sells_in_time" | "likely_unsold" | "expired" | "unknown";
 export const OUTCOMES = ["returned", "moved", "discounted", "written_off", "not_needed", "other"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
-export interface AlertHistoryRow { action: string; outcome: string | null; note: string | null; actor: string | null; created_at: string }
+export interface Assignee { username: string; name: string }
+export interface AlertHistoryRow { assignee: string | null; action: string; outcome: string | null; note: string | null; actor: string | null; created_at: string }
 export interface HorizonSummary { value_at_risk: Money; batches: number; likely_unsold_value?: Money | null; unsold_unknown?: number }
 export interface AlertSummary {
   expiring_by_horizon: Record<"0" | "30" | "60" | "90", HorizonSummary>;
@@ -46,10 +47,12 @@ export interface AlertSummary {
 }
 
 export interface SalesOverview {
-  today: { date: string; total: Money; lines: number; invoices: number };
+  /** Null figures: hidden from a cashier while a shift is open, so the cash count stays blind. */
+  today: { date: string; total: Money | null; lines: number | null; invoices: number | null };
+  hidden?: "open_shift";
   same_day_last_week: { date: string; total: Money };
   change_pct: number | null;
-  series: { date: string; total: Money }[];
+  series: { date: string; total: Money | null }[];
   daily_target: Money | null;
   target_pct: number | null;
   currency: string | null;
@@ -137,12 +140,31 @@ export interface DailyReport {
   currency: string | null;
 }
 
+// v2: weekly and monthly report. null = unknown, or the module is off (see backend/app/reports/period.py)
+export type ReportPeriod = "week" | "month";
+export interface ExposurePart { value: Money | null; count: number; without_cost: number }
+export type PeriodUnusual = { kind: "sales_change"; pct: number } | { kind: "returns"; pct: number } | { kind: "cash_short"; amount: Money };
+export interface PeriodReport {
+  period: ReportPeriod; from: string; to: string; currency: string | null; source: "pharmacy_system";
+  data_until: string | null; incomplete: boolean;
+  sales: { gross: Money; returns: Money; net: Money; invoices: number; returns_pct: number | null };
+  previous: { from: string; to: string; net: Money | null; change_pct: number | null };
+  series: { date: string; total: Money }[];
+  target: { amount: Money; pct: number } | null;
+  margin: { sales_with_cost_pct: number; needed_pct: number; amount: Money | null; pct: number | null } | null;
+  purchases: Money | null; purchase_budget: Money | null;
+  cash: { shifts: number; short: Money; over: Money; shifts_with_late_data: number } | null;
+  exposure: { stock_value: Money | null; batches_without_cost: number; expiry: ExposurePart | null; dead_stock: ExposurePart | null; overstock: ExposurePart | null } | null;
+  balances: { source: "companion"; customers_owe: Money | null; owed_to_suppliers: Money | null; overdue_to_suppliers: Money | null };
+  unusual: PeriodUnusual[];
+}
+
 // Phase 4: shift closing, credit, supplier dues
 export interface Shift {
   id: number; status: "open" | "closed"; opened_at: string; opened_by: string | null; opening_float: Money;
   // Only on closed shifts. While a shift is open the backend never sends an expected figure.
   closed_at?: string; closed_by?: string | null; counted_cash?: Money; non_cash_total?: Money;
-  sales_total?: Money; expected_cash?: Money; difference?: Money; note?: string | null;
+  sales_total?: Money; expected_cash?: Money; difference?: Money; note?: string | null; sales_may_be_incomplete?: boolean;
 }
 export type Bucket = "0_30" | "31_60" | "61_90" | "91_plus";
 export type Ageing = Record<Bucket, Money>;
