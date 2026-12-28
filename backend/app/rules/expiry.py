@@ -1,13 +1,12 @@
 from collections import defaultdict
 from datetime import date
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Batch, Item
-from app.rules.common import Candidate, get_params, horizon_for
-from app.rules.demand import read_demand, unsold_by_batch
+from app.rules.common import Candidate, get_params, horizon_for, known_cost
+from app.rules.demand import rate_text, read_demand, unsold_by_batch
 
 
 def verdict(days_left: int, unsold: int | None) -> str:
@@ -35,7 +34,7 @@ def expiry_candidates(session: Session, as_of: date) -> list[Candidate]:
             if horizon is None:
                 continue
             unsold = unsold_of[b.source_id]
-            known = b.unit_cost is not None
+            known = known_cost(b) is not None
             out.append(Candidate(
                 key=f"expiry:{b.source_id}",
                 kind="expiry",
@@ -53,7 +52,7 @@ def expiry_candidates(session: Session, as_of: date) -> list[Candidate]:
                     "unit_cost": str(b.unit_cost) if known else None,
                     "units_sold_in_window": demand.units.get(sid, 0) if demand.days else None,
                     "window_days": demand.days,
-                    "daily_rate": str(rate.quantize(Decimal("0.001"))) if rate is not None else None,
+                    "daily_rate": rate_text(rate) if rate is not None else None,
                     "other_batches": len(batches) - 1,
                     "likely_unsold_units": unsold,
                     "verdict": verdict(days_left, unsold),

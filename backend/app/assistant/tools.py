@@ -77,7 +77,7 @@ def _find_item(args: dict) -> dict:
     if len(q) < 2:
         return {"error": "query must be at least 2 characters"}
     found = search(q)["items"][:3]
-    return {"matches": [item_detail(i["item_source_id"]) for i in found]} if found else {"matches": []}
+    return {"matches": [item_detail(i["item_source_id"], "pharmacist") for i in found]} if found else {"matches": []}
 
 
 def _get_credit(_: dict) -> dict:
@@ -95,7 +95,7 @@ HANDLERS = {"get_sales": _get_sales, "get_expiring": _get_expiring, "get_shortag
             "get_supplier_dues": _get_dues}
 
 
-TOOL_MODULE = {"get_sales": "sales", "get_expiring": "expiry", "get_shortages": "shortage",
+TOOL_MODULE = {"get_sales": "sales", "get_expiring": "expiry", "get_shortages": "orders",
                "get_dead_stock": "dead_stock", "get_customer_credit": "credit", "get_supplier_dues": "dues"}
 
 

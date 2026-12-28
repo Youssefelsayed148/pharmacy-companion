@@ -286,7 +286,7 @@ def history(limit: int = Query(30, ge=1, le=200)) -> list[dict]:
     with get_session_factory()() as s:
         names = {x.source_id: x.name for x in s.scalars(select(Supplier))}
         wait = get_params(s)["on_order_days"]
-        got = receipts(s)
+        got = receipts(s, wait)
         orders = list(s.scalars(select(OrderDraft).order_by(OrderDraft.id.desc()).limit(limit)))
         events = defaultdict(list)
         for e in s.scalars(select(OrderEvent).where(OrderEvent.order_id.in_([o.id for o in orders])).order_by(OrderEvent.id)):
@@ -333,9 +333,11 @@ def end_order(order_id: int, end: Literal["cancel", "close"], user: CurrentUser 
             return {"id": order_id, "status": status}
         if order.status != "approved":
             raise HTTPException(409, f"the order is already {order.status}")
-        if status == "cancelled" and any(r["received"] for r in receipts(s).get(order_id, {}).values()):
+        if status == "cancelled" and any(r["received"] for r in
+                                           receipts(s, get_params(s)["on_order_days"]).get(order_id, {}).values()):
             raise HTTPException(409, "part of it already arrived: close it instead")
         order.status, order.ended_at = status, datetime.now(timezone.utc)
+        order.purchases_end = newest_purchase_id(s)  # later deliveries belong to other orders
         s.add(OrderEvent(order_id=order_id, event=status, actor=user.username))
         s.commit()
     log_activity(user, f"order_{status}", str(order_id), {})

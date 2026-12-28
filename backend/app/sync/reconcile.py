@@ -1,7 +1,8 @@
 """Nightly reconciliation: recheck the last N days, catch edits, returns and deleted invoices.
 
-Re-pulls every dated row in the window, removes companion rows that no longer exist in the
-source (also items, batches, stock and suppliers, by key), then compares the sales total per day with the source. A mismatch fails the run.
+Re-pulls every dated row in the window and every item, batch, stock and supplier row (a change saved late in the
+source can carry a time the fast poll has already passed), removes companion rows that no longer exist in the
+source, then compares the sales total per day with the source. A mismatch fails the run.
 """
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -10,6 +11,7 @@ from sqlalchemy import delete, func, select
 
 from app.mapping import DATE_FIELD
 from app.models import MODELS, SaleLine
+from app.config import settings
 from app.sync.delta import upsert_rows
 
 WINDOW_TABLES = ["sale_line", "purchase_line"]
@@ -24,6 +26,26 @@ class SuspiciousDelete(Exception):
         super().__init__(f"refusing to remove {gone} of {have} {table} rows missing from the source")
 
 
+def _guard(table: str, gone: set, have: set) -> None:
+    if len(have) >= MASS_DELETE_MIN_ROWS and len(gone) > len(have) / 2:
+        raise SuspiciousDelete(table, len(gone), len(have))
+
+
+def _pull_all(session_factory, adapter, mapping, counts: dict) -> None:
+    for table in KEY_TABLES:
+        if table not in mapping.tables:
+            continue
+        after, counts[table] = None, 0
+        while rows := adapter.fetch_changed(table, mapping.tables[table], after, settings.sync_batch_size):
+            with session_factory() as s:
+                upsert_rows(s, table, rows)
+                s.commit()
+            counts[table] += len(rows)
+            after = (rows[-1]["_modified"], rows[-1]["source_id"])
+            if len(rows) < settings.sync_batch_size:
+                break
+
+
 def _remove_vanished(session_factory, adapter, mapping, counts: dict) -> None:
     for table in KEY_TABLES:
         if table not in mapping.tables:
@@ -33,8 +55,9 @@ def _remove_vanished(session_factory, adapter, mapping, counts: dict) -> None:
             have = set(s.scalars(select(model.source_id)))
         source = adapter.fetch_keys(mapping.tables[table])  # read after ours, so new rows never look deleted
         gone = have - source
-        if gone and (not source or (len(have) >= MASS_DELETE_MIN_ROWS and len(gone) > len(have) / 2)):
+        if gone and not source:
             raise SuspiciousDelete(table, len(gone), len(have))
+        _guard(table, gone, have)
         if gone:
             with session_factory() as s:
                 s.execute(delete(model).where(model.source_id.in_(gone)))
@@ -57,19 +80,21 @@ def reconcile(
     counts: dict[str, int] = {}
 
     _remove_vanished(session_factory, adapter, mapping, counts)
+    _pull_all(session_factory, adapter, mapping, counts)
 
     for table in WINDOW_TABLES:
         if table not in mapping.tables:
             continue
         model = MODELS[table]
         date_col = getattr(model, DATE_FIELD[table])
-        rows = adapter.fetch_window(table, mapping.tables[table], since)
-        source_ids = {r["source_id"] for r in rows}
+        with session_factory() as s:
+            have = set(s.scalars(select(model.source_id).where(date_col >= since)))
+        rows = adapter.fetch_window(table, mapping.tables[table], since)  # read after ours, as above
+        gone = have - {r["source_id"] for r in rows}
+        _guard(table, gone, have)  # before anything is written
         with session_factory() as s:
             for i in range(0, len(rows), 500):
                 upsert_rows(s, table, rows[i : i + 500])
-            have = set(s.scalars(select(model.source_id).where(date_col >= since)))
-            gone = have - source_ids
             if gone:
                 s.execute(delete(model).where(model.source_id.in_(gone)))
             s.commit()

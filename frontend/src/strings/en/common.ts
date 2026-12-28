@@ -28,6 +28,8 @@ export const common = {
   open: "Open",
   today: "today",
   noValue: "-",
+  withExpired: (stock: number, n: number) => `${stock} (${n} expired)`,
+  expiredNotCounted: (n: number) => `${n} expired, not counted`,
   units: (n: number) => `${n} ${n === 1 ? "unit" : "units"}`,
   days: (n: number) => `${n} ${n === 1 ? "day" : "days"}`,
   batches: (n: number) => `${n} ${n === 1 ? "batch" : "batches"}`,

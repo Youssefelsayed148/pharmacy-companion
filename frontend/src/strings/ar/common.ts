@@ -30,6 +30,8 @@ export const common: Common = {
   open: "فتح",
   today: "اليوم",
   noValue: "-",
+  withExpired: (stock: number, n: number) => `${stock} (منها ${n} منتهية)`,
+  expiredNotCounted: (n: number) => `${n} منتهية الصلاحية وغير محسوبة`,
   units,
   days,
   batches,

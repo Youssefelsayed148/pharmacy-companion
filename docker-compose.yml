@@ -18,6 +18,7 @@ services:
   legacy_db:
     # FAKE legacy database for development only. Never point the app at a real one from this file.
     image: postgres:16
+    command: postgres -c timezone=${PHARMACY_TZ}
     environment:
       POSTGRES_DB: fake_legacy
       POSTGRES_USER: ${LEGACY_ADMIN_USER}
@@ -35,6 +36,8 @@ services:
   backend:
     build: ./backend
     environment:
+      # Source times are the pharmacy's local time. With another zone here, sales land in the wrong day or shift.
+      TZ: ${PHARMACY_TZ:?set PHARMACY_TZ in .env, for example Africa/Cairo}
       DATABASE_URL: ${DATABASE_URL}
       # Read-only login. The backend never receives the fake database's admin login.
       LEGACY_DB_URL: ${LEGACY_DB_URL}
@@ -94,6 +97,7 @@ services:
     profiles: ["tools"]
     build: ./backend
     environment:
+      TZ: ${PHARMACY_TZ}
       LEGACY_ADMIN_URL: ${LEGACY_ADMIN_URL}
       LEGACY_RO_PASSWORD: ${LEGACY_RO_PASSWORD}
     volumes:
@@ -111,6 +115,7 @@ services:
     command: python /bootstrap.py
     environment:
       PYTHONPATH: /app
+      TZ: ${PHARMACY_TZ}
       DATABASE_URL: ${DATABASE_URL}
       LEGACY_DB_URL: ${LEGACY_DB_URL}
       LEGACY_ADMIN_URL: ${LEGACY_ADMIN_URL}

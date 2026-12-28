@@ -104,7 +104,7 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - `GET /features` (any role) -> `{name:{enabled, reason}}`; reason is `off`, `source`, `deployment`, `not_configured` or `needs:<module>`.
 - `PUT /features` (owner) `{name: bool}`. Logged. A switched-off module answers 404 on its routes; its alerts are hidden, not deleted.
 - `GET /source` (owner): mapping, synced row counts, read position and unmapped fields per table.
-- `POST /source/check` (owner): connects and returns `{ok, error, missing, writable}`.
+- `POST /source/check` (owner): connects and returns `{ok, error, missing, writable, clock_off_minutes}`; `ok` is false from 5 minutes difference.
 - `GET /sync/runs?kind=&status=&limit=` (owner): run history with reconciliation differences.
 - Unknown values are `null` (cost, stock, minimum, selling price). `/alerts/summary` adds `alerts_with_unknown_cost`;
   order groups add `lines_without_cost`; stock `health` may be `unknown`.
@@ -129,3 +129,18 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - `GET /orders/{id}/export?format=`, `POST /orders/{id}/cancel` (409 when part arrived), `POST /orders/{id}/close`.
 - `GET /orders/budget`, `PUT /orders/suppliers/{id}/rule` `{lead_time_days, min_order_value}`.
 - `/settings` adds `on_order_days` and `monthly_purchase_budget` (null for a cashier). Module `price_comparison` is off by default.
+
+## v2: finance
+- `GET /reports/period?period=week|month&date=` and `/reports/period.pdf` (pharmacist): `week` = 7 days ending on `date`,
+  `month` = the calendar month up to `date`. `incomplete` is true when the source was not read to the end of the period.
+  `margin.amount` is null when too few sales have a known cost. `exposure` parts overlap: do not add them.
+  `balances` are typed into the companion, not read from the source.
+- `/sales/overview`: for a cashier with an open shift today's figures are null and `hidden` is `open_shift`.
+- Closed shifts add `sales_may_be_incomplete`.
+- `/reports/period`: a running period is compared up to `previous.until`. `series[].total`, `sales.*` and `target.pct` are
+  null when those days were not read.
+- For a cashier with an open shift, every day from the shift's start is null in `/sales/overview` and `/items/{id}` `sales_14d`.
+- Alert payloads leave out `est_unit_cost` and `est_line_total` for a cashier. `/sync/status` `detail` is for the owner only.
+- `/alerts/summary` adds `expiring_value`; values are null when no cost is known; `dead_stock` adds `known` and `needed_days`.
+- `expired_qty` in `/stock`, `/items/{id}` and order lines: units left out of cover, health and suggestions.
+- `GET /alerts/assignees` (pharmacist); `POST /alerts/{id}/actions` `{action:"assigned", assignee}`; alerts add `assignee`.

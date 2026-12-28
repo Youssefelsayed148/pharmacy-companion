@@ -82,7 +82,7 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
               <div className="min-w-0">
                 <button type="button" onClick={() => openItem(l.item_source_id)} aria-label={s.orders.openItemLabel(l.item_name)}
                   className="text-start text-[15px] font-bold text-brand hover:underline">{l.item_name}</button>
-                <p className="mt-0.5 text-[13px] text-muted">{s.orders.inStock(l.stock, l.min_qty)}{l.days_of_cover === null ? "" : ` · ${s.orders.lasts(l.days_of_cover)}`}</p>
+                <p className="mt-0.5 text-[13px] text-muted">{s.orders.inStock(l.stock, l.min_qty)}{l.days_of_cover === null ? "" : ` · ${s.orders.lasts(l.days_of_cover)}`}{l.expired_qty ? ` · ${s.expiredNotCounted(l.expired_qty)}` : ""}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {l.reason === "stockout_risk" ? <StatusChip tone="warn">{s.orders.runningOut}</StatusChip> : null}
                   {l.on_order_qty > 0 ? <StatusChip tone="brand">{s.orders.onOrder(l.on_order_qty)}</StatusChip> : null}

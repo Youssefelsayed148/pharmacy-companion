@@ -15,6 +15,7 @@ export const home = {
   kpiExpiringDelta: (n: number) => `${n} batches`,
   kpiBelowMinCashier: "items under their minimum",
   kpiBelowMinDelta: (n: number) => `${n} suppliers`,
+  kpiDeadUnknown: (n: number) => `Needs ${n} days of sales history`,
   kpiDeadDelta: (n: number) => `${n} items`,
   spark: (label: string) => `${label}, trend`,
   attention: "Needs your attention",

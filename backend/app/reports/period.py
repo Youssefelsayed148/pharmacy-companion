@@ -41,7 +41,7 @@ def last_read(session: Session) -> datetime | None:
 
 
 def is_behind(read_until: datetime | None, moment: datetime) -> bool:
-    return read_until is None or read_until < moment - timedelta(seconds=settings.sync_late_seconds)
+    return read_until is None or read_until < moment - timedelta(seconds=settings.late_after_seconds(moment))
 
 
 def _between(first: date, last: date):
@@ -49,12 +49,14 @@ def _between(first: date, last: date):
                 SaleLine.sold_at < datetime.combine(last + timedelta(days=1), time.min))
 
 
-def sales_totals(session: Session, first: date, last: date) -> dict:
+def sales_totals(session: Session, first: date, last: date, until: datetime | None = None) -> dict:
+    """Sales from `first` to `last`, or only up to the moment `until`."""
     value = SaleLine.quantity * SaleLine.unit_price
     gross, returns, invoices = session.execute(select(
         func.coalesce(func.sum(case((SaleLine.quantity > 0, value), else_=0)), 0),
         func.coalesce(func.sum(case((SaleLine.quantity < 0, -value), else_=0)), 0),
-        func.count(func.distinct(SaleLine.invoice_no))).where(_between(first, last))).one()
+        func.count(func.distinct(SaleLine.invoice_no))).where(
+        _between(first, last), *([SaleLine.sold_at < until] if until else []))).one()
     return {"gross": Decimal(gross).quantize(CENT), "returns": Decimal(returns).quantize(CENT),
             "net": (Decimal(gross) - Decimal(returns)).quantize(CENT), "invoices": invoices}
 
@@ -87,9 +89,9 @@ def _exposure(session: Session, st: dict) -> dict | None:
     if not st["expiry"]["enabled"]:
         return None
     value, unknown = session.execute(select(
-        func.sum(Batch.quantity * Batch.unit_cost),
-        func.count().filter(Batch.unit_cost.is_(None))).where(Batch.quantity > 0)).one()
-    out = {"stock_value": None if value is None else str(Decimal(value).quantize(CENT)), "batches_without_cost": unknown}
+        func.sum(Batch.quantity * Batch.unit_cost).filter(Batch.unit_cost > 0),
+        func.count().filter(func.coalesce(Batch.unit_cost, 0) <= 0)).where(Batch.quantity > 0)).one()
+    out = {"stock_value": "0.00" if value is None and not unknown else None if value is None else str(Decimal(value).quantize(CENT)), "batches_without_cost": unknown}
     for kind in ("expiry", "dead_stock", "overstock"):
         if not st[kind]["enabled"]:
             out[kind] = None
@@ -133,18 +135,31 @@ def build_period(session: Session, period: str, end: date) -> dict:
     oldest = session.scalar(select(func.min(SaleLine.sold_at)))
     has_previous = oldest is not None and oldest.date() <= prev_first
     same_length = prev_last - prev_first == last - first
-    before = sales_totals(session, prev_first, prev_last) if has_previous else None
-    change = None
-    if before and before["net"] > 0 and same_length:
-        change = round(float((now["net"] - before["net"]) / before["net"] * 100), 1)
-
+    read_until = last_read(session)
+    period_end = datetime.combine(last + timedelta(days=1), time.min)
+    # A period that is still running is compared with the earlier one up to the same moment, never with full days
+    reached = min(m for m in (period_end, datetime.now(), read_until) if m is not None)
+    compared_until = None if reached == period_end else reached - (first - prev_first)
+    if compared_until and compared_until <= datetime.combine(prev_first, time.min):
+        has_previous = False  # nothing of this period has been read yet
+    before = sales_totals(session, prev_first, prev_last, compared_until) if has_previous else None
     day = cast(SaleLine.sold_at, Date)
     per_day = dict(session.execute(select(day, func.sum(SaleLine.quantity * SaleLine.unit_price))
                                    .where(_between(first, last)).group_by(day)).all())
     days = (last - first).days + 1
     target = appsettings.parse_target(cfg["daily_target"])
-    read_until = last_read(session)
-    behind = is_behind(read_until, min(datetime.now(), datetime.combine(last + timedelta(days=1), time.min)))
+    behind = is_behind(read_until, min(datetime.now(), period_end))
+
+    def day_total(d: date) -> str | None:
+        """No sales is 0 only for a day that was read; before the first known sale and after the last read it is unknown."""
+        read = oldest is not None and oldest.date() <= d and read_until is not None and d <= read_until.date()
+        return str(Decimal(per_day[d]).quantize(CENT)) if d in per_day else "0.00" if read else None
+
+    series = [{"date": d.isoformat(), "total": day_total(d)} for d in (first + timedelta(days=i) for i in range(days))]
+    known = any(x["total"] is not None for x in series)
+    change = None
+    if before and before["net"] > 0 and same_length and known:
+        change = round(float((now["net"] - before["net"]) / before["net"] * 100), 1)
     purchases = None
     if "purchase_line" in source_capabilities():
         purchases = str(Decimal(session.scalar(select(func.coalesce(
@@ -166,12 +181,13 @@ def build_period(session: Session, period: str, end: date) -> dict:
         "period": period, "from": first.isoformat(), "to": last.isoformat(),
         "currency": cfg["currency"], "source": "pharmacy_system",
         "data_until": read_until.isoformat() if read_until else None, "incomplete": behind,
-        "sales": {k: str(v) if isinstance(v, Decimal) else v for k, v in now.items()} | {"returns_pct": returns_pct},
+        "sales": {k: None if not known else str(v) if isinstance(v, Decimal) else v for k, v in now.items()} | {"returns_pct": returns_pct},
         "previous": {"from": prev_first.isoformat(), "to": prev_last.isoformat(),
-                     "net": str(before["net"]) if before else None, "change_pct": change},
-        "series": [{"date": (first + timedelta(days=i)).isoformat(),
-                    "total": str(Decimal(per_day.get(first + timedelta(days=i), 0)).quantize(CENT))} for i in range(days)],
-        "target": {"amount": str((target * days).quantize(CENT)), "pct": round(float(now["net"] / (target * days) * 100), 1)}
+                     "net": str(before["net"]) if before else None, "change_pct": change,
+                     "until": compared_until.isoformat() if compared_until and before else None},
+        "series": series,
+        "target": {"amount": str((target * days).quantize(CENT)),
+                   "pct": round(float(now["net"] / (target * days) * 100), 1) if known else None}
         if target else None,
         "margin": estimated_margin(session, first, last),
         "purchases": purchases,
@@ -188,13 +204,16 @@ def render_period_pdf(d: dict, pharmacy_name: str | None) -> bytes:
     def m(value) -> str:
         return "unknown" if value is None else f"{value}{cur}"
 
+    def missing(count: int) -> str:
+        return f" ({count} without a known cost, not counted)" if count else ""
+
     prev, margin = d["previous"], d["margin"]
     rows = [["Net sales", m(d["sales"]["net"])], ["Returns", m(d["sales"]["returns"])],
-            ["Invoices", str(d["sales"]["invoices"])],
-            [f"Before ({prev['from']} to {prev['to']})", m(prev["net"])],
+            ["Invoices", "unknown" if d["sales"]["invoices"] is None else str(d["sales"]["invoices"])],
+            [f"Before ({prev['from']} to {(prev['until'] or prev['to'])[:16].replace('T', ' ')})", m(prev["net"])],
             ["Change", "unknown" if prev["change_pct"] is None else f"{prev['change_pct']:+}%"]]
     if d["target"]:
-        rows.append(["Sales target", f"{m(d['target']['amount'])} ({d['target']['pct']}% reached)"])
+        rows.append(["Sales target", f"{m(d['target']['amount'])} ({'unknown' if d['target']['pct'] is None else str(d['target']['pct']) + '%'} reached)"])
     if margin:
         rows.append(["Estimated margin (not profit)", f"{m(margin['amount'])}, cost known for {margin['sales_with_cost_pct']}% of sales"])
     rows.append(["Purchases", m(d["purchases"])])
@@ -203,11 +222,11 @@ def render_period_pdf(d: dict, pharmacy_name: str | None) -> bytes:
     if d["cash"]:
         rows += [["Cash short", m(d["cash"]["short"])], ["Cash over", m(d["cash"]["over"])]]
     if d["exposure"]:
-        rows.append(["Stock value now, at cost", m(d["exposure"]["stock_value"])])
+        rows.append(["Stock value now, at cost", m(d["exposure"]["stock_value"]) + missing(d["exposure"]["batches_without_cost"])])
         for kind, label in (("expiry", "of which expired or expiring in 90 days"), ("dead_stock", "of which dead stock"),
                             ("overstock", "of which too much stock")):
             if d["exposure"][kind]:
-                rows.append([label, m(d["exposure"][kind]["value"])])
+                rows.append([label, m(d["exposure"][kind]["value"]) + missing(d["exposure"][kind]["without_cost"])])
     b = d["balances"]
     if b["customers_owe"] is not None:
         rows.append(["Customers owe (typed in here)", m(b["customers_owe"])])

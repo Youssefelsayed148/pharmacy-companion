@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { dateTime, money, pct, shortDate, todayIso, weekdayInitial } from "../lib/format";
+import { dateTime, money, pct, shortDate, weekdayInitial } from "../lib/format";
 import { usePeriodReport } from "../lib/queries";
 import type { ExposurePart, Money, PeriodReport as Data, PeriodUnusual, ReportPeriod } from "../lib/types";
 import { s } from "../strings";
@@ -44,14 +44,11 @@ function Figures({ d }: { d: Data }) {
   const t = s.report.period;
   const cur = d.currency;
   const val = (v: Money | null) => (v === null ? t.unknown : money(v, cur));
-  // The server sends 0 for days it has not read yet. Those are unknown, not days without sales.
-  const readDay = d.data_until?.slice(0, 10) ?? null;
-  const nothingRead = d.sales.invoices === 0 && (readDay === null || readDay < d.from);
+  const nothingRead = d.sales.net === null;
   const bars: BarDatum[] = d.series.map((x) => {
-    const unread = Number(x.total) === 0 && (readDay === null || x.date > readDay);
     const day = Number(x.date.slice(8));
     const axis = d.period === "week" ? weekdayInitial(x.date) : day === 1 || day % 5 === 0 ? String(day) : "";
-    return { key: shortDate(x.date), axis, value: unread ? null : Number(x.total), text: unread ? t.unknown : money(x.total, cur) };
+    return { key: shortDate(x.date), axis, value: x.total === null ? null : Number(x.total), text: val(x.total) };
   });
   const noChange = noChangeReason(d);
   const { margin, cash, exposure, balances } = d;
@@ -73,25 +70,25 @@ function Figures({ d }: { d: Data }) {
 
       <Block title={t.salesTitle}>
         <dl className={facts}>
-          <Fact big label={t.net} value={nothingRead ? t.unknown : money(d.sales.net, cur)} />
-          <Fact label={t.returns} value={nothingRead ? t.unknown : money(d.sales.returns, cur)} note={d.sales.returns_pct === null ? undefined : t.returnsShare(d.sales.returns_pct)} />
-          <Fact label={s.report.invoices} value={nothingRead ? t.unknown : String(d.sales.invoices)} />
+          <Fact big label={t.net} value={val(d.sales.net)} />
+          <Fact label={t.returns} value={val(d.sales.returns)} note={d.sales.returns_pct === null ? undefined : t.returnsShare(d.sales.returns_pct)} />
+          <Fact label={s.report.invoices} value={d.sales.invoices === null ? t.unknown : String(d.sales.invoices)} />
         </dl>
         <div className="mt-4 border-t border-line pt-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <StatusChip tone={noChange || nothingRead || d.incomplete ? "neutral" : d.previous.change_pct! >= 0 ? "ok" : "warn"}>
               {noChange || nothingRead ? t.changeUnknown : t.change(pct(d.previous.change_pct))}
             </StatusChip>
-            <span className="text-sm text-muted">{t.before(shortDate(d.previous.from), shortDate(d.previous.to), val(d.previous.net))}</span>
+            <span className="text-sm text-muted">{t.before(shortDate(d.previous.from), d.previous.until ? dateTime(d.previous.until) : shortDate(d.previous.to), val(d.previous.net))}</span>
           </div>
           {noChange ? <p className="mt-2 text-[13px] text-muted">{noChange}</p>
             : d.incomplete ? <p className="mt-2 text-[13px] text-muted">{t.changeIncomplete}</p>
-            : d.to === todayIso() ? <p className="mt-2 text-[13px] text-muted">{t.changeRunning}</p> : null}
+            : d.previous.until ? <p className="mt-2 text-[13px] text-muted">{t.changeRunning}</p> : null}
         </div>
         <h3 className="mt-5 text-base font-bold">{t.daily}</h3>
         <div className="mt-3"><BarChart data={bars} caption={t.daily} columnLabel={s.home.salesColumn} valueLabel={t.net} /></div>
         {bars.some((b) => b.value === null) ? <p className="mt-2 text-[13px] text-muted">{t.unreadDays}</p> : null}
-        {d.target ? <p className="mt-4 border-t border-line pt-4 text-sm"><strong>{t.target}:</strong> {money(d.target.amount, cur)}. {nothingRead ? t.targetUnknown : t.targetReached(d.target.pct)}</p> : null}
+        {d.target ? <p className="mt-4 border-t border-line pt-4 text-sm"><strong>{t.target}:</strong> {money(d.target.amount, cur)}. {d.target.pct === null ? t.targetUnknown : t.targetReached(d.target.pct)}</p> : null}
       </Block>
 
       {d.unusual.length > 0 ? (

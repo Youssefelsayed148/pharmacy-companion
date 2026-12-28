@@ -125,7 +125,7 @@ def test_rows_deleted_in_the_source_are_removed_by_reconciliation(world):
 def test_source_check_reads_only_and_reports_problems(world, monkeypatch):
     w = world
     client = TestClient(app)
-    assert client.post("/source/check").json() == {"ok": True, "error": None, "missing": [], "writable": []}
+    assert client.post("/source/check").json() == {"ok": True, "error": None, "missing": [], "writable": [], "clock_off_minutes": 0}
     monkeypatch.setattr(settings, "legacy_db_url", w["admin_url"])  # a login that can write must fail the check
     bad = client.post("/source/check").json()
     assert bad["ok"] is False and "tbl_Items" in bad["writable"]

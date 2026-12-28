@@ -19,8 +19,7 @@ _state = {"last_started": None, "failures": 0}
 
 def should_run(now: datetime, last_started: datetime | None, failures: int, s: Settings) -> bool:
     """Fast during opening hours, slow at night, and slower after consecutive failures."""
-    is_open = s.sync_open_hour <= now.hour < s.sync_close_hour
-    interval = s.sync_poll_seconds if is_open else s.sync_night_seconds
+    interval = s.sync_poll_seconds if s.is_open(now) else s.sync_night_seconds
     if failures:
         interval = min(max(interval * 2**failures, interval), 300)
     return last_started is None or (now - last_started).total_seconds() >= interval

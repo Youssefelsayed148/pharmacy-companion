@@ -3,11 +3,12 @@ import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import SaleLine, Setting
+from app.models import Batch, SaleLine, Setting, StockLevel
 
 # Placeholder defaults. The owner confirms real values; they are stored in the settings table.
 DEFAULTS = {
@@ -56,11 +57,36 @@ def units_sold(session: Session, as_of: date, days: int) -> dict[str, int]:
     return {item: int(total) for item, total in rows}
 
 
-def daily_rate(units: int, days: int) -> Decimal:
-    return Decimal(max(units, 0)) / Decimal(days)
+def history_covers(session: Session, as_of: date, days: int) -> bool:
+    """True when sales are known for the whole window."""
+    first = session.scalar(select(func.min(SaleLine.sold_at)))
+    return first is not None and first.date() <= as_of - timedelta(days=days)
 
 
-def ceil_units(value: Decimal) -> int:
+def known_cost(batch: Batch) -> Decimal | None:
+    """A cost of 0 is a cost nobody typed in, or free goods: neither says what the stock is worth."""
+    return batch.unit_cost if batch.unit_cost else None
+
+
+def stock_on_hand(session: Session, as_of: date, item: str | None = None) -> dict[str, tuple[int, int]]:
+    """item -> (units in stock, units of it that can still be sold). Expired units are in stock but are never sold,
+    so they must not hide a shortage."""
+    levels = select(StockLevel.item_source_id, func.sum(StockLevel.quantity)).group_by(StockLevel.item_source_id)
+    gone = select(Batch.item_source_id, func.sum(Batch.quantity)).where(
+        Batch.quantity > 0, Batch.expiry_date < as_of).group_by(Batch.item_source_id)
+    if item is not None:
+        levels, gone = levels.where(StockLevel.item_source_id == item), gone.where(Batch.item_source_id == item)
+    expired = dict(session.execute(gone).all())
+    return {i: (int(q), int(q) if q <= 0 else max(0, int(q) - int(expired.get(i, 0))))
+            for i, q in session.execute(levels)}
+
+
+def daily_rate(units: int, days: int) -> Fraction:
+    """Exact, so that 10 units in 30 days really is 10 units after 30 days and not 9.99."""
+    return Fraction(max(units, 0), days)
+
+
+def ceil_units(value: Fraction | Decimal) -> int:
     return math.ceil(value)
 
 
@@ -74,12 +100,12 @@ def horizon_for(days_left: int) -> int | None:
     return None
 
 
-def likely_unsold(quantity: int, rate: Decimal, days_left: int) -> int:
+def likely_unsold(quantity: int, rate: Fraction, days_left: int) -> int:
     """SPEC 7: max(0, ceil(quantity - daily rate x days left))."""
-    return max(0, ceil_units(Decimal(quantity) - rate * max(days_left, 0)))
+    return max(0, ceil_units(quantity - rate * max(days_left, 0)))
 
 
-def reorder_quantity(rate: Decimal, lead_time_days: int, cover_days: int, stock: int, min_qty: int) -> int:
+def reorder_quantity(rate: Fraction, lead_time_days: int, cover_days: int, stock: int, min_qty: int) -> int:
     """Cover lead time plus cover days of sales, minus stock; never less than what restores the minimum."""
     target = ceil_units(rate * (lead_time_days + cover_days))
     return max(0, target - stock, min_qty - stock)
