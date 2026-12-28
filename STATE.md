@@ -8,6 +8,8 @@ branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without
 
 - [x] Phase 0, stabilize: see `docs/REPORT_V2_PHASE_0.md`. 52 tests and the Docker check pass on fake data.
   Real ERP connection: **blocked** (needs permission, engine, read-only login).
+- [x] Phase 1, foundation: see `docs/REPORT_V2_PHASE_1.md`. 60 tests pass. Real data comparison and ERP adapter:
+  **blocked**. Source load: **built, not validated**.
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.

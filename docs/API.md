@@ -99,3 +99,12 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - Backups: `BACKUP_AGE_RECIPIENT` (an `age` public key) encrypts each dump (`*.dump.age`, piped straight from `pg_dump`, no plain file on disk). `BACKUP_COPY_DIR` (compose: `BACKUP_COPY_HOST_DIR`) gets a second copy of every good dump, with the same retention. A failed second copy leaves the run `ok` with a warning in `error` and the status `copy_failing`. `POST /backups/run` also returns `encrypted` and `copy_error`. Restore of an encrypted file: `python -m app.backup restore FILE.dump.age EMPTY_DATABASE_URL KEY_FILE`.
 - `GET /assistant/ask?q=order` no longer returns `est_total` to a cashier (counts only); pharmacist and owner still get it.
 - `POST /assistant/chat`: per user per day caps on questions and on tokens (input + output) from `assistant_run`; over the cap returns 429 before any model call. Settings `assistant_daily_questions` (default 30) and `assistant_daily_tokens` (default 200000) are owner-editable through `PUT /settings`; 0 = no cap, null = back to the default. The day starts at local midnight. A single answer can pass the token cap once; the next question is then refused.
+
+## v2: features and data source
+- `GET /features` (any role) -> `{name:{enabled, reason}}`; reason is `off`, `source`, `deployment`, `not_configured` or `needs:<module>`.
+- `PUT /features` (owner) `{name: bool}`. Logged. A switched-off module answers 404 on its routes; its alerts are hidden, not deleted.
+- `GET /source` (owner): mapping, synced row counts, read position and unmapped fields per table.
+- `POST /source/check` (owner): connects and returns `{ok, error, missing, writable}`.
+- `GET /sync/runs?kind=&status=&limit=` (owner): run history with reconciliation differences.
+- Unknown values are `null` (cost, stock, minimum, selling price). `/alerts/summary` adds `alerts_with_unknown_cost`;
+  order groups add `lines_without_cost`; stock `health` may be `unknown`.
