@@ -237,7 +237,7 @@ TOOLS = {t.name: t for t in (
          properties={"title": {"type": "string", "description": "Up to 200 characters."}, "note": {"type": "string"},
                      "due_on": {"type": "string", "description": "YYYY-MM-DD"}}),
     Tool("draft_order", _draft_order, "Prepare an order for one supplier as a DRAFT, from the current suggestions. The "
-         "quantities and costs are filled in by the companion. It is not approved and not sent.", ("orders",), "pharmacist",
+         "quantities and costs are filled in by the companion. It is not approved and not sent.", ("orders", "tasks"), "pharmacist",
          draft=True, required=("supplier_source_id",),
          properties={"supplier_source_id": {"type": "string", "description": "From get_shortages."},
                      "item_names": {"type": "array", "items": {"type": "string"},
