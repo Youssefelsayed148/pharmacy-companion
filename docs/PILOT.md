@@ -44,3 +44,22 @@ Use a private network (Tailscale) or a Cloudflare Tunnel. Never open router port
 
 ## Checking Docker itself
 `scripts/verify_compose.sh` starts the stack with FAKE data and checks the main parts. It was run once on a development PC (2026-12-17) and passed: start, login required, nginx proxy, backup, restore. It uses the `dev` bootstrap, which a real install does not enable. Run it again on the pharmacy PC before the visit, with FAKE data only.
+
+## Pilot scorecard (template)
+Agree the baseline, period and goals with the owner **before** recommendations are used. Fill in only measured values;
+write "not measured" instead of a guess. Note season, holidays and other changes next to the result.
+
+Pharmacy: [name]. Baseline: [from] to [to]. Pilot: [from] to [to].
+
+| Outcome | How it is measured | Baseline | Pilot | Goal agreed |
+|---|---|---|---|---|
+| Less expiry loss | Cost of stock really written off or returned (not the estimate) | [amount] | [amount] | [amount] |
+| Better availability | Days out of stock for [number] agreed products | [days] | [days] | [days] |
+| Less capital tied up | Stock value, and value of dead stock, same day of month | [amount] | [amount] | [amount] |
+| Faster purchasing | Minutes to prepare one order | [minutes] | [minutes] | [minutes] |
+| Financial visibility | Minutes for the daily report and to explain a cash difference | [minutes] | [minutes] | [minutes] |
+| Useful AI (if on) | Correct answers out of [number] agreed real questions; cost | [n/a] | [number], [amount] | [number] |
+| Integration | Days the comparison matched; longest delay; load on the server | [n/a] | [days], [minutes], [ms] | [days] |
+| Adoption | Days the owner opened it; alerts closed with an outcome | [n/a] | [days], [number] | [days] |
+
+Critical defects open: [number]. Owner's decision: [accept / continue / stop]. Name, date: [ ]

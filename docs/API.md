@@ -144,3 +144,21 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - `/alerts/summary` adds `expiring_value`; values are null when no cost is known; `dead_stock` adds `known` and `needed_days`.
 - `expired_qty` in `/stock`, `/items/{id}` and order lines: units left out of cover, health and suggestions.
 - `GET /alerts/assignees` (pharmacist); `POST /alerts/{id}/actions` `{action:"assigned", assignee}`; alerts add `assignee`.
+
+## v2: operations (Phase 7)
+Owner only, except where noted.
+- Every response has `Cache-Control: no-store`. `GET /health` (no login) -> `{status, version}`.
+- `GET /system/status` -> `{state, checked_at, version, plan, ai_allowance:{questions, tokens}, parts:[{name, state, code, at,
+  error, info}]}`. `state`: `ok|warning|failing|off`. `name`: `source`, `reconciliation`, `jobs`, `backups`, `reports`,
+  `notifications`, `disk`. `code`: `ok|never|late|failed|stuck|recovered|copy_failed|low_space|no_space|unreachable|
+  check_failed|sync_off|module_off`. `at` = when it last worked.
+- `GET /retention` -> `{logs:[{key, days, min_days, max_days, rows, oldest}], last_run}`. Keys: `activity` (at least 180
+  days, a placeholder), `sessions`, `sync_runs`, `notifications`, `reports`, `assistant`. `days: null` = keep everything.
+- `POST /retention/preview` `{periods:{key: days|null}}` -> `{would_remove:{key: rows}}`; removes nothing.
+- `PUT /retention` `{periods, confirm}`: 409 without `confirm` when a period is set; 422 below the minimum or for any
+  other table. Rows go at night, half an hour after the backup. The newest run of each kind and result is always kept.
+- `POST /users/sign-out-all` -> `{ended}`: ends every session except the caller's.
+- `POST /auth/login`: 429 also after `LOGIN_MAX_FAILS_PER_ADDRESS` failures from one address in 15 minutes.
+- `GET /events` ends when the user is disabled or signed out.
+- `PRODUCT_PLAN=core` shows as reason `deployment` in `GET /features`. `GET /settings` returns the assistant limits after
+  the installation's ceiling.
