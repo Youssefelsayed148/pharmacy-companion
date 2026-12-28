@@ -34,6 +34,7 @@ export interface AlertSummary {
   expiring_likely_unsold_value: Money;
   items_below_minimum: number;
   dead_stock: { items: number; value: Money };
+  alerts_with_unknown_cost: number;
 }
 
 export interface SalesOverview {
@@ -56,21 +57,21 @@ export interface OrderLine {
   stock: number; min_qty: number; units_sold_in_window: number; window_days: number; daily_rate: string;
   lead_time_days: number; cover_days: number; suggested_qty: number; est_unit_cost: Money | null; est_line_total: Money | null;
 }
-export interface OrderGroup { supplier_source_id: string | null; supplier_name: string; est_total: Money; lines: OrderLine[] }
+export interface OrderGroup { supplier_source_id: string | null; supplier_name: string; est_total: Money; lines: OrderLine[]; lines_without_cost: number }
 
 export interface StockRow {
-  item_source_id: string; name: string; supplier_name: string | null; stock: number; min_qty: number;
-  health: "out" | "low" | "ok"; units_30d: number; value: Money; has_expiry_alert: boolean; is_dead: boolean;
+  item_source_id: string; name: string; supplier_name: string | null; stock: number | null; min_qty: number | null;
+  health: "out" | "low" | "ok" | "unknown"; units_30d: number | null; value: Money | null; has_expiry_alert: boolean; is_dead: boolean;
 }
 export interface StockList { total: number; items: StockRow[] }
 
 export interface ItemBatch {
   batch_source_id: string; batch_no: string | null; expiry_date: string; days_left: number; quantity: number;
-  unit_cost: Money; value_at_risk: Money; likely_unsold_units: number; verdict: "sells_in_time" | "likely_unsold";
+  unit_cost: Money | null; value_at_risk: Money | null; likely_unsold_units: number; verdict: "sells_in_time" | "likely_unsold";
 }
 export interface ItemDetail {
-  item_source_id: string; name: string; supplier_name: string | null; sell_price: Money; avg_cost: Money | null;
-  margin_pct: number | null; stock: number; min_qty: number; units_30d: number; daily_rate: string;
+  item_source_id: string; name: string; supplier_name: string | null; sell_price: Money | null; avg_cost: Money | null;
+  margin_pct: number | null; stock: number | null; min_qty: number | null; units_30d: number; daily_rate: string;
   sales_14d: { date: string; units: number }[]; batches: ItemBatch[];
   alerts: { id: number; kind: string; status: string; horizon: number | null; value_at_risk: Money | null }[];
   suggested_order_qty: number | null;

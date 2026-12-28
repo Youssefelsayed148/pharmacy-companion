@@ -10,7 +10,7 @@ export const stock: Strings["stock"] = {
   tableCaption: "مستويات المخزون حسب الصنف",
   columns: { item: "الصنف", supplier: "المورد", health: "الحالة", level: "المخزون", sold: "المباع (30 يومًا)", value: "القيمة بسعر التكلفة" },
   noSupplier: "بدون مورد",
-  health: { out: "نافد", low: "منخفض", ok: "جيد" },
+  health: { out: "نافد", low: "منخفض", ok: "جيد", unknown: "المخزون غير معروف" },
   chipExpiring: "ينتهي قريبًا",
   chipDead: "راكد",
   level: (stock: number, min: number) => `${stock} / الحد الأدنى ${min}`,

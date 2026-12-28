@@ -59,8 +59,8 @@ export function ItemDrawer() {
           <section aria-labelledby="item-facts">
             <h3 id="item-facts" className="mb-2 text-sm font-bold">{d.facts}</h3>
             <dl className="grid grid-cols-2 gap-2.5">
-              <Fact label={d.stock} value={String(data.stock)} />
-              <Fact label={d.minimum} value={String(data.min_qty)} />
+              <Fact label={d.stock} value={String(data.stock ?? s.noValue)} />
+              <Fact label={d.minimum} value={String(data.min_qty ?? s.noValue)} />
               <Fact label={d.sellPrice} value={money(data.sell_price, cur)} />
               <Fact label={d.avgCost} value={money(data.avg_cost, cur)} />
               <Fact label={d.margin} value={data.margin_pct === null ? s.noValue : pct(data.margin_pct).replace("+", "")} />

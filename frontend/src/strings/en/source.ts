@@ -1,0 +1,32 @@
+export const source = {
+  offTitle: "This part is switched off",
+  offBody: "An owner can switch it on in Admin > Features, if the pharmacy system provides the data it needs.",
+  featuresTitle: "Features",
+  featuresIntro: "A switched-off part is hidden everywhere and refused by the server. Its records are kept.",
+  features: {
+    expiry: "Expiry center", shortage: "Shortage alerts", orders: "Orders", dead_stock: "Dead stock", sales: "Sales figures",
+    reports: "Daily report", closing: "Shift closing", credit: "Customer credit", dues: "Supplier dues",
+    assistant: "Fixed assistant questions", ai_assistant: "Free-text assistant (AI)", telegram: "Telegram report",
+  } as Record<string, string>,
+  reason: (r: string): string =>
+    r === "source" ? "The pharmacy system does not provide the data" : r === "deployment" ? "Switched off for this installation"
+      : r === "not_configured" ? "Not set up" : "Needs another part that is off",
+  saved: "Saved.",
+  saveFailed: "Could not save. Try again.",
+  title: "Data source",
+  intro: "What the companion reads from the pharmacy system. It only reads.",
+  check: "Check the connection",
+  checkOk: "Connected, read-only",
+  checkFailed: "Check failed",
+  connectError: (e: string) => `Could not connect (${e}). Check that the pharmacy computer is on and the login is correct.`,
+  missing: (list: string) => `Not found in the pharmacy system: ${list}. Fix the mapping file.`,
+  writable: (list: string) => `This login can change data (${list}). Ask for a read-only login.`,
+  tablesTitle: "Synced tables",
+  colTable: "Table",
+  colRows: "Rows",
+  colReadUpTo: "Read up to",
+  colMissing: "Not provided",
+  notMapped: "Not mapped",
+  runsTitle: "Recent sync runs",
+  differences: "Differences found",
+};

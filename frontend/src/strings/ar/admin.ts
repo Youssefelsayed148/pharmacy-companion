@@ -3,7 +3,7 @@ import type { Strings } from "../en";
 export const admin: Strings["admin"] = {
   title: "الإدارة",
   tabsLabel: "أقسام الإدارة",
-  tabs: { users: "المستخدمون", activity: "النشاط", backups: "النسخ الاحتياطي", settings: "الإعدادات" },
+  tabs: { users: "المستخدمون", activity: "النشاط", backups: "النسخ الاحتياطي", settings: "الإعدادات", features: "الميزات", source: "مصدر البيانات" },
   loading: "جارٍ التحميل...",
   error: "تعذّر تحميل هذا القسم.",
   retry: "حاول مرة أخرى",
@@ -76,6 +76,7 @@ export const admin: Strings["admin"] = {
     report_pdf_downloaded: "تنزيل التقرير اليومي",
     telegram_daily_sent: "إرسال التقرير اليومي إلى تيليجرام",
     settings_changed: "تغيير الإعدادات",
+    features_changed: "تغيير الميزات",
     backup_run: "نسخة احتياطية",
     backup_failed: "فشل نسخ احتياطي",
   },

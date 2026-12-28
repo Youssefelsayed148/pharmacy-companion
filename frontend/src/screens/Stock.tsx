@@ -4,14 +4,16 @@ import { SegmentedTabs } from "../components/SegmentedTabs";
 import { StatusChip, type Tone } from "../components/StatusChip";
 import { money } from "../lib/format";
 import { useSettings, useStock } from "../lib/queries";
+import { useOn } from "../lib/features";
 import type { StockRow } from "../lib/types";
 import { s } from "../strings";
 
 const PAGE = 50;
 const TAB_KEYS = ["all", "low", "expiring", "dead"] as const;
-const HEALTH_TONE: Record<StockRow["health"], Tone> = { out: "danger", low: "warn", ok: "ok" };
+const HEALTH_TONE: Record<StockRow["health"], Tone> = { out: "danger", low: "warn", ok: "ok", unknown: "neutral" };
 
 function LevelBar({ row }: { row: StockRow }) {
+  if (row.stock === null || row.min_qty === null) return <span className="text-xs tabular-nums text-muted">{row.stock ?? s.noValue}</span>;
   const text = s.stock.level(row.stock, row.min_qty);
   const width = Math.min(100, Math.max(0, (row.stock / Math.max(row.min_qty, 1)) * 100));
   const short = row.stock < row.min_qty;
@@ -43,6 +45,7 @@ export function Stock() {
   const [input, setInput] = useState(q);
   const [offset, setOffset] = useState(0);
   const { data: settings } = useSettings();
+  const on = useOn();
   const cur = settings?.currency ?? null;
   const { data, isLoading, isError, refetch } = useStock(tab, q, PAGE, offset);
 
@@ -71,7 +74,7 @@ export function Stock() {
         <SegmentedTabs
           value={tab} label={s.stock.tabsLabel}
           onChange={(v) => { update((n) => n.set("tab", v)); setOffset(0); }}
-          tabs={TAB_KEYS.map((k) => ({ value: k, label: s.stock.tabs[k] }))}
+          tabs={TAB_KEYS.filter((k) => on(k === "expiring" ? "expiry" : k === "dead" ? "dead_stock" : undefined)).map((k) => ({ value: k, label: s.stock.tabs[k] }))}
         />
         <div className="flex min-w-60 flex-1 basis-60 flex-col gap-1 sm:max-w-sm">
           <label htmlFor="stock-search" className="text-xs font-semibold text-muted">{s.stock.searchLabel}</label>
@@ -116,7 +119,7 @@ export function Stock() {
                     <td className="px-4 py-3 text-muted">{r.supplier_name ?? s.stock.noSupplier}</td>
                     <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><Chips row={r} /></div></td>
                     <td className="px-4 py-3"><LevelBar row={r} /></td>
-                    <td className="px-4 py-3 text-end tabular-nums">{r.units_30d}</td>
+                    <td className="px-4 py-3 text-end tabular-nums">{r.units_30d ?? s.noValue}</td>
                     <td className="px-4 py-3 text-end tabular-nums">{money(r.value, cur)}</td>
                   </tr>
                 ))}
@@ -132,7 +135,7 @@ export function Stock() {
                 <div className="mt-2 flex flex-wrap gap-1.5"><Chips row={r} /></div>
                 <div className="mt-3"><LevelBar row={r} /></div>
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div><dt className="text-xs text-muted">{s.stock.columns.sold}</dt><dd className="font-semibold tabular-nums">{s.stock.soldUnits(r.units_30d)}</dd></div>
+                  <div><dt className="text-xs text-muted">{s.stock.columns.sold}</dt><dd className="font-semibold tabular-nums">{r.units_30d === null ? s.noValue : s.stock.soldUnits(r.units_30d)}</dd></div>
                   <div><dt className="text-xs text-muted">{s.stock.columns.value}</dt><dd className="font-semibold tabular-nums">{money(r.value, cur)}</dd></div>
                 </dl>
               </li>

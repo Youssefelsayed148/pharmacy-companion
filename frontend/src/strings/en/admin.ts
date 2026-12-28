@@ -1,7 +1,7 @@
 export const admin = {
   title: "Admin",
   tabsLabel: "Admin sections",
-  tabs: { users: "Users", activity: "Activity", backups: "Backups", settings: "Settings" },
+  tabs: { users: "Users", activity: "Activity", backups: "Backups", settings: "Settings", features: "Features", source: "Data source" },
   loading: "Loading...",
   error: "Could not load this section.",
   retry: "Try again",
@@ -76,6 +76,7 @@ export const admin = {
     report_pdf_downloaded: "Daily report downloaded",
     telegram_daily_sent: "Daily report sent to Telegram",
     settings_changed: "Settings changed",
+    features_changed: "Features changed",
     backup_run: "Backup made",
     backup_failed: "Backup failed",
   } as Record<string, string>,

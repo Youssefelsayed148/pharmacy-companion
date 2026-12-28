@@ -17,13 +17,13 @@ export function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
-        <Route path="expiry" element={<Expiry />} />
-        <Route path="orders" element={<Gate min="pharmacist"><Orders /></Gate>} />
+        <Route path="expiry" element={<Gate min="cashier" feature="expiry"><Expiry /></Gate>} />
+        <Route path="orders" element={<Gate min="pharmacist" feature="orders"><Orders /></Gate>} />
         <Route path="stock" element={<Stock />} />
-        <Route path="report" element={<Gate min="pharmacist"><Report /></Gate>} />
-        <Route path="closing" element={<Closing />} />
-        <Route path="credit" element={<Gate min="pharmacist"><Credit /></Gate>} />
-        <Route path="dues" element={<Gate min="pharmacist"><Dues /></Gate>} />
+        <Route path="report" element={<Gate min="pharmacist" feature="reports"><Report /></Gate>} />
+        <Route path="closing" element={<Gate min="cashier" feature="closing"><Closing /></Gate>} />
+        <Route path="credit" element={<Gate min="pharmacist" feature="credit"><Credit /></Gate>} />
+        <Route path="dues" element={<Gate min="pharmacist" feature="dues"><Dues /></Gate>} />
         <Route path="admin" element={<Gate min="owner"><Admin /></Gate>} />
         <Route path="assistant" element={<AssistantScreen />} />
         <Route path="*" element={<Navigate to="/" replace />} />

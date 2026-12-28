@@ -1,12 +1,14 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useOn, type FeatureName } from "../lib/features";
 import { useAsk, useChat, useNotificationStatus, useSettings } from "../lib/queries";
 import type { AssistantKind, ChatTurn } from "../lib/types";
 import { s } from "../strings";
 
 interface Msg { id: number; from: "you" | "bot"; text: string; basedOn?: string; plain?: boolean }
 const KINDS: AssistantKind[] = ["expiring", "order", "sales_today", "dead_stock"];
+const NEEDS: Record<AssistantKind, FeatureName> = { expiring: "expiry", order: "shortage", sales_today: "sales", dead_stock: "dead_stock" };
 
 /** Keyword match to one of the four fixed questions. No language model is called. */
 function matchKind(text: string): AssistantKind | null {
@@ -26,6 +28,7 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
   const [msgs, setMsgs] = useState<Msg[]>([{ id: 0, from: "bot", text: s.assistant.welcome, plain: true }]);
   const [text, setText] = useState("");
   const ask = useAsk();
+  const on = useOn();
   const chat = useChat();
   const { data: settings } = useSettings();
   const idRef = useRef(1);
@@ -82,7 +85,7 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
         {(ask.isPending || chat.isPending) && <div className="self-start rounded-2xl bg-surface2 px-3.5 py-2.5 text-sm text-muted">{s.assistant.thinking}</div>}
       </div>
       <div className="flex flex-wrap gap-2 px-[18px] pb-3">
-        {KINDS.map((k) => (
+        {KINDS.filter((k) => on(NEEDS[k])).map((k) => (
           <button key={k} type="button" onClick={() => run(k)} className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-brand hover:bg-surface2">{s.assistant.prompts[k]}</button>
         ))}
       </div>

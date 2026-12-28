@@ -11,6 +11,7 @@ import { tomorrowIso, useAlertAction, useAlerts, useCredit, useDues, useKpiHisto
 import { Link } from "react-router-dom";
 import { moneyNav } from "../components/navItems";
 import { useAuth } from "../lib/auth";
+import { useOn } from "../lib/features";
 import { useToast } from "../lib/toast";
 import { s } from "../strings";
 
@@ -27,9 +28,10 @@ export function Home() {
   // Orders, dues and credit are for pharmacists and owners: a cashier's Home does not ask for them.
   const { can } = useAuth();
   const money_ = can("pharmacist");
-  const { data: orders } = useOrders(money_);
-  const { data: dues } = useDues(money_);
-  const { data: creditData } = useCredit(money_);
+  const on = useOn();
+  const { data: orders } = useOrders(money_ && on("orders"));
+  const { data: dues } = useDues(money_ && on("dues"));
+  const { data: creditData } = useCredit(money_ && on("credit"));
   const { data: top } = useAlerts({ kind: "expiry", limit: 3 });
   const act = useAlertAction();
   const cur = settings?.currency ?? null;
@@ -121,14 +123,14 @@ export function Home() {
       </div>
 
       <section aria-label="KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label={s.home.kpiSales} value={money(sales?.today.total, cur)} tone={salesTone} onClick={() => nav("/report")}
-          delta={change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.map((d) => Number(d.total))} sparkLabel={s.home.spark(s.home.kpiSales)} />
-        <KpiCard label={s.home.kpiExpiring} value={money(expTotal, cur)} tone="warn" onClick={() => nav("/expiry")}
-          delta={s.home.kpiExpiringDelta(expBatches)} series={hist(kpi?.expiring_value)} sparkLabel={s.home.spark(s.home.kpiExpiring)} />
-        <KpiCard label={s.home.kpiBelowMin} value={String(summary?.items_below_minimum ?? 0)} tone="danger" onClick={() => nav(money_ ? "/orders" : "/stock")}
-          delta={money_ ? s.home.kpiBelowMinDelta((orders ?? []).length) : s.home.kpiBelowMinCashier} series={hist(kpi?.items_below_minimum)} sparkLabel={s.home.spark(s.home.kpiBelowMin)} />
-        <KpiCard label={s.home.kpiDead} value={money(summary?.dead_stock.value, cur)} tone="neutral" onClick={() => nav("/stock?tab=dead")}
-          delta={s.home.kpiDeadDelta(summary?.dead_stock.items ?? 0)} series={hist(kpi?.dead_stock_value)} sparkLabel={s.home.spark(s.home.kpiDead)} />
+        {on("sales") ? <KpiCard label={s.home.kpiSales} value={money(sales?.today.total, cur)} tone={salesTone} onClick={() => nav("/report")}
+          delta={change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.map((d) => Number(d.total))} sparkLabel={s.home.spark(s.home.kpiSales)} /> : null}
+        {on("expiry") ? <KpiCard label={s.home.kpiExpiring} value={money(expTotal, cur)} tone="warn" onClick={() => nav("/expiry")}
+          delta={s.home.kpiExpiringDelta(expBatches)} series={hist(kpi?.expiring_value)} sparkLabel={s.home.spark(s.home.kpiExpiring)} /> : null}
+        {on("shortage") ? <KpiCard label={s.home.kpiBelowMin} value={summary ? String(summary.items_below_minimum) : s.noValue} tone="danger" onClick={() => nav(money_ ? "/orders" : "/stock")}
+          delta={money_ ? s.home.kpiBelowMinDelta((orders ?? []).length) : s.home.kpiBelowMinCashier} series={hist(kpi?.items_below_minimum)} sparkLabel={s.home.spark(s.home.kpiBelowMin)} /> : null}
+        {on("dead_stock") ? <KpiCard label={s.home.kpiDead} value={money(summary?.dead_stock.value, cur)} tone="neutral" onClick={() => nav("/stock?tab=dead")}
+          delta={s.home.kpiDeadDelta(summary?.dead_stock.items ?? 0)} series={hist(kpi?.dead_stock_value)} sparkLabel={s.home.spark(s.home.kpiDead)} /> : null}
       </section>
 
       <div className="flex flex-col gap-6 xl:flex-row">
@@ -143,11 +145,11 @@ export function Home() {
           </section>
 
           <div className="flex flex-wrap gap-4">
-            <section className="min-w-[280px] flex-1 basis-72 rounded-[18px] border border-line bg-surface p-5 shadow-card">
+            {on("sales") ? <section className="min-w-[280px] flex-1 basis-72 rounded-[18px] border border-line bg-surface p-5 shadow-card">
               <h2 className="text-base font-bold">{s.home.salesChart}</h2>
               <div className="mt-3"><BarChart data={bars} caption={s.home.salesChart} columnLabel={s.home.salesColumn} valueLabel={s.home.salesValue} /></div>
               <p className="mt-2.5 text-[13px] text-muted">{s.home.salesChartNote}</p>
-            </section>
+            </section> : null}
             <section className="flex min-w-[280px] flex-1 basis-72 flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-5 shadow-card">
               <h2 className="text-base font-bold">{s.home.horizons}</h2>
               {horizons.map((x) => (
@@ -167,13 +169,13 @@ export function Home() {
             </section>
           </div>
         </div>
-        <AssistantPanel className="hidden xl:flex xl:w-[380px] xl:shrink-0 xl:self-start" />
+        {on("assistant") ? <AssistantPanel className="hidden xl:flex xl:w-[380px] xl:shrink-0 xl:self-start" /> : null}
       </div>
 
       <nav aria-label={s.moreTitle} className="rounded-[18px] border border-line bg-surface p-5 shadow-card md:hidden">
         <h2 className="text-base font-bold">{s.moreTitle}</h2>
         <ul className="mt-2 divide-y divide-line">
-          {[{ to: "/stock", label: s.nav.stock, min: "cashier" as const }, { to: "/report", label: s.nav.report, min: "pharmacist" as const }, ...moneyNav()].filter((n) => can(n.min)).map((n) => (
+          {[{ to: "/stock", label: s.nav.stock, min: "cashier" as const, feature: undefined }, { to: "/report", label: s.nav.report, min: "pharmacist" as const, feature: "reports" as const }, ...moneyNav()].filter((n) => can(n.min) && on(n.feature)).map((n) => (
             <li key={n.to}><Link to={n.to} className="flex min-h-11 items-center py-2.5 text-[15px] font-semibold text-brand">{n.label}</Link></li>
           ))}
         </ul>

@@ -7,7 +7,7 @@ export const stock = {
   tableCaption: "Stock levels by item",
   columns: { item: "Item", supplier: "Supplier", health: "Health", level: "Stock", sold: "Sold (30 days)", value: "Value at cost" },
   noSupplier: "No supplier",
-  health: { out: "Out of stock", low: "Low", ok: "OK" } as Record<string, string>,
+  health: { out: "Out of stock", low: "Low", ok: "OK", unknown: "Stock unknown" } as Record<string, string>,
   chipExpiring: "Expiring",
   chipDead: "Dead stock",
   level: (stock: number, min: number) => `${stock} / min ${min}`,

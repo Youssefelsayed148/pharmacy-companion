@@ -10,7 +10,8 @@ import { home } from "./home";
 import { orders } from "./orders";
 import { palette } from "./palette";
 import { report } from "./report";
+import { source } from "./source";
 import { stock } from "./stock";
 
-export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin };
+export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin, source };
 export type Strings = typeof en;

@@ -14,6 +14,7 @@ import { home } from "./home";
 import { orders } from "./orders";
 import { palette } from "./palette";
 import { report } from "./report";
+import { source } from "./source";
 import { stock } from "./stock";
 
-export const ar: Strings = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin };
+export const ar: Strings = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin, source };
