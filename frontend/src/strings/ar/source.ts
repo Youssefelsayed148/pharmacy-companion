@@ -8,7 +8,7 @@ export const source: Strings["source"] = {
   features: {
     expiry: "مركز الصلاحية", shortage: "تنبيهات النواقص", orders: "الطلبات", price_comparison: "مقارنة أسعار الموردين (فعّلها فقط بعد التأكد أن التكاليف للوحدة نفسها)", dead_stock: "المخزون الراكد", overstock: "مخزون زائد", sales: "أرقام المبيعات",
     reports: "التقرير اليومي", closing: "إقفال الوردية", credit: "آجل العملاء", dues: "مستحقات الموردين",
-    assistant: "أسئلة المساعد الثابتة", ai_assistant: "المساعد النصي (ذكاء اصطناعي)", telegram: "تقرير تيليجرام",
+    assistant: "أسئلة المساعد الثابتة", ai_assistant: "المساعد النصي (ذكاء اصطناعي)", telegram: "تقرير تيليجرام", tasks: "المهام",
   },
   reason: (r) =>
     r === "source" ? "نظام الصيدلية لا يوفّر البيانات" : r === "deployment" ? "مغلق لهذا التثبيت"

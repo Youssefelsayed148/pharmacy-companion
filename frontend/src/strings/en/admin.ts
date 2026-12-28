@@ -77,6 +77,8 @@ export const admin = {
     order_suggestions_exported: "Order suggestions exported",
     report_pdf_downloaded: "Daily report downloaded",
     telegram_daily_sent: "Daily report sent to Telegram",
+    task_created: "Task added", task_changed: "Task changed", task_done: "Task done", task_cancelled: "Task cancelled", draft_dismissed: "Assistant draft discarded",
+    automation_changed: "Automation changed", message_retried: "Message sent again",
     settings_changed: "Settings changed",
     features_changed: "Features changed",
     backup_run: "Backup made",

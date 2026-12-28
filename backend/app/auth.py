@@ -90,6 +90,18 @@ def current_user(request: Request) -> CurrentUser:
     return CurrentUser(u.id, u.username, u.role, u.display_name)
 
 
+def recheck(user: CurrentUser) -> None:
+    """For work that takes a while: stop when the login was disabled or its role changed since it started."""
+    if user.id is None:
+        return
+    with get_session_factory()() as s:
+        now = s.get(AppUser, user.id)
+    if now is None or not now.active:
+        raise HTTPException(401, "this login was disabled")
+    if now.role != user.role:
+        raise HTTPException(403, "your role was changed; ask again")
+
+
 def require(min_role: str):
     """Dependency: the caller must be logged in with at least this role."""
     def check(user: CurrentUser = Depends(current_user)) -> CurrentUser:

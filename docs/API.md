@@ -74,9 +74,9 @@ Live events: `shift`, `credit`, `dues` are published on `/events` after a change
 Both are optional and off until configured in the environment (see `.env.example`).
 
 - `GET /notifications/status` -> `{telegram_configured, ai_enabled}`. Never returns a token or key.
-- `POST /notifications/telegram/daily?date=` -> sends the daily summary text and the PDF to the configured chat: `{status:"ok", date}`; 409 if Telegram is not configured; 502 with a message (token scrubbed) if Telegram fails. The scheduler also sends it after the daily report. Every send is logged.
+- `POST /notifications/telegram/daily?date=` -> sends the daily summary text and the PDF to the configured chat: `{status:"ok", date}`; 409 if Telegram is not configured; 502 with a message (token scrubbed) if Telegram fails. Every send is logged. Scheduled sends: see "v2: assistant and automation".
 - `GET /notifications/log?limit=` -> `[{id, kind, status, detail, error, created_at}]`.
-- `POST /assistant/chat` `{question, history?:[{role:"user"|"assistant", content}]}` -> `{answer, tools_used:[{name,input}], refused}`. 503 when `AI_ENABLED` is not true; 502 with a short message when the model service fails. The model answers in the language of the question (Arabic or English). It can call only seven fixed read-only functions (sales, expiring, shortages, dead stock, find item, customer credit totals without names, supplier dues). Every question is logged in `assistant_run`.
+- `POST /assistant/chat` `{question, history?:[{role:"user"|"assistant", content}]}` -> `{answer, tools_used:[{name,input}], refused}`. 503 when `AI_ENABLED` is not true; 502 with a short message when the model service fails. The model answers in the language of the question (Arabic or English). It can call only fixed functions; the current list and answer fields are in "v2: assistant and automation". Every question is logged in `assistant_run`.
 
 ## Phase 6: login, roles, activity log, backups, Excel
 Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth/login` needs a login (cookie `pc_session`, httponly, server-side session; `AUTH_REQUIRED=false` is for local development only and acts as an owner named `local`). 401 = not logged in, 403 = role too low. `actor` fields in request bodies are ignored: the recorded actor is always the logged-in username.
@@ -144,6 +144,28 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - `/alerts/summary` adds `expiring_value`; values are null when no cost is known; `dead_stock` adds `known` and `needed_days`.
 - `expired_qty` in `/stock`, `/items/{id}` and order lines: units left out of cover, health and suggestions.
 - `GET /alerts/assignees` (pharmacist); `POST /alerts/{id}/actions` `{action:"assigned", assignee}`; alerts add `assignee`.
+
+## v2: assistant and automation
+- `POST /assistant/chat` (pharmacist) -> `{answer, tools_used, refused, reason, unverified_numbers, data_until, stale, drafts}`.
+  `reason` is `clinical`, `model` or null. `unverified_numbers` are numbers in the answer that the data it read does not
+  contain. 429 starts with "Daily limit" or "Monthly limit".
+- Tools: `get_sales`, `get_expiring`, `get_shortages` (module `orders`), `get_running_out`, `get_dead_stock`, `get_overstock`,
+  `find_item`, `explain_item_risk`, `get_period_summary`, `get_orders_on_the_way`, `get_purchase_budget`,
+  `get_customer_credit`, `get_supplier_dues`, `draft_task`, `draft_order`. A result is
+  `{"_meta": {source, data_until, stale, unknown, truncated?}, "pharmacy_data": {...}}`; `unknown` lists the null fields.
+- `GET /assistant/drafts` (pharmacist, own drafts) -> `[{id, kind: task|order, content, unverified_numbers, created_at}]`.
+  `POST /assistant/drafts/{id}/confirm` `{content}` makes the task; 409 when `content` is not the stored draft. An order
+  draft is confirmed by sending its `content` to `POST /orders/approve`. `POST /assistant/drafts/{id}/dismiss`.
+- `GET /assistant/usage?month=YYYY-MM` (owner) -> `{month, budget_tokens, input_tokens, output_tokens, tokens, questions,
+  by_status, answers_with_unverified_numbers, people, models, tools}`. No prices.
+- `/settings` adds `assistant_monthly_tokens` (null = no monthly limit).
+- Module `tasks` (pharmacist): `GET /tasks?status=open|done|cancelled&assignee=&limit=`, `POST /tasks`
+  `{title, note, assignee, due_on}` (201), `PATCH /tasks/{id}` `{assignee?, due_on?}`, `POST /tasks/{id}/done`, `POST /tasks/{id}/cancel`.
+- `GET /automation` (owner) -> `{templates, sends, template_modules, tasks, telegram, messages}`; `PUT /automation`
+  `{templates?: {name: bool}, sends?: {name: bool}}`. Templates: `weekly_expiry_check`, `remove_expired`, `late_orders`.
+  Sends: `daily`, `weekly`, `monthly`, `alerts`. Message `status`: `pending|sending|sent|failed|unknown|skipped`.
+- `POST /automation/messages/{id}/retry` (owner): only `failed` or `unknown`, else 409. `unknown` means the answer was
+  lost: check the chat first.
 
 ## v2: operations (Phase 7)
 Owner only, except where noted.

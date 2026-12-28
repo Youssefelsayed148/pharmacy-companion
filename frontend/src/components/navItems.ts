@@ -10,6 +10,7 @@ export const mainNav = (): NavItem[] => [
   { to: "/orders", key: "orders", label: s.nav.orders, min: "pharmacist", feature: "orders" },
   { to: "/stock", key: "stock", label: s.nav.stock, min: "cashier" },
   { to: "/report", key: "report", label: s.nav.report, min: "pharmacist", feature: "reports" },
+  { to: "/tasks", key: "tasks", label: s.automation.nav, min: "pharmacist", feature: "tasks" },
 ];
 export const moneyNav = (): NavItem[] => [
   { to: "/closing", key: "closing", label: s.nav.closing, min: "cashier", feature: "closing" },

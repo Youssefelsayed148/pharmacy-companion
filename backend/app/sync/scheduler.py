@@ -54,12 +54,18 @@ def _daily_report() -> None:
         generate_daily_pdf(get_session_factory(), datetime.now().date(), Path(settings.reports_dir))
     except Exception:
         log.exception("daily report failed (recorded in report_run)")
+
+
+def _automation() -> None:
+    """Tasks from templates, then scheduled Telegram messages. Both can run again at any time without duplicates."""
+    from app.automation import outbox, templates
     from app.notify import telegram
-    if enabled("telegram"):
+    for name, job in (("task_templates", templates.run_templates), ("telegram_outbox", outbox.run_outbox)):
         try:
-            telegram.send_daily(get_session_factory(), datetime.now().date())
-        except Exception:
-            log.exception("telegram daily send failed (recorded in notification_log)")
+            job(get_session_factory())
+        except Exception as exc:
+            log.exception("%s failed", name)
+            telegram._log(get_session_factory(), name, "failed", None, type(exc).__name__)
 
 
 def _report_hour() -> int:
@@ -108,5 +114,6 @@ def start_scheduler() -> BackgroundScheduler:
     sched.add_job(_retention, "cron", hour=settings.backup_hour, minute=30, max_instances=1, coalesce=True, id="retention")
     sched.add_job(_daily_report, "cron", hour=_report_hour(), minute=0,
                   max_instances=1, coalesce=True, id="daily_report")  # change of report_hour needs a restart
+    sched.add_job(_automation, "interval", minutes=5, max_instances=1, coalesce=True, id="automation")
     sched.start()
     return sched

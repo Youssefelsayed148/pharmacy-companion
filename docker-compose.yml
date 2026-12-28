@@ -47,6 +47,7 @@ services:
       PRODUCT_PLAN: ${PRODUCT_PLAN:-}
       AI_MAX_DAILY_QUESTIONS: ${AI_MAX_DAILY_QUESTIONS:-0}
       AI_MAX_DAILY_TOKENS: ${AI_MAX_DAILY_TOKENS:-0}
+      AI_MAX_MONTHLY_TOKENS: ${AI_MAX_MONTHLY_TOKENS:-0}
       # Only the frontend container may tell the backend a visitor's address.
       TRUSTED_PROXY: frontend
       LOGIN_MAX_FAILS_PER_ADDRESS: ${LOGIN_MAX_FAILS_PER_ADDRESS:-30}
@@ -57,6 +58,7 @@ services:
       AI_ENABLED: ${AI_ENABLED:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+      ANTHROPIC_FALLBACK_MODELS: ${ANTHROPIC_FALLBACK_MODELS:-}
       AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       BACKUPS_DIR: /app/backups

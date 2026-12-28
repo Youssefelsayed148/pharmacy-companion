@@ -3,24 +3,27 @@ Real PostgreSQL, real pg_dump/pg_restore, the real app. No mocks."""
 import asyncio
 import os
 import socket
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import psycopg
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from starlette.requests import Request
 
 from app import appsettings, backup, features, monitoring, retention
 from app.api import events as events_api
-from app.auth import create_user
+from app.auth import CurrentUser, create_user, recheck
+from app.automation import outbox, templates
 from app.config import Settings, settings
 from app.events import bus
 from app.main import app
-from app.models import (ActivityLog, Alert, AppSession, AssistantRun, BackupRun, CreditEntry, Customer, Item,
-                        NotificationLog, OrderDraft, ReportRun, SaleLine, Shift, SyncRun)
+from app.models import (ActivityLog, Alert, AppSession, AssistantDraft, AssistantRun, BackupRun, CreditEntry, Customer, Item,
+                        NotificationLog, OrderDraft, OutboundMessage, ReportRun, SaleLine, Shift, SyncRun, Task)
 from app.sync import service
 from app.version import VERSION
+from test_automation import late_order, switch
 from test_security import PW, auth_on, client_for, users  # noqa: F401  (shared helpers and fixtures)
 
 DB = os.environ.get("TEST_DATABASE_URL", "")
@@ -205,6 +208,9 @@ def _seed_logs(sf) -> None:
                 NotificationLog(kind="telegram_daily", status="ok", created_at=at),
                 ReportRun(report_date=at.date(), status="ok", started_at=at),
                 AssistantRun(question="q", tools_used=[], status="ok", asked_at=at),
+                AssistantDraft(kind="task", content={}, status="dismissed", created_by="a", created_at=at),
+                Task(title="t", status="done", source="manual", created_at=at, ended_at=at),
+                OutboundMessage(key="daily", day=at.date(), status="sent", next_attempt_at=at, queued_at=at, updated_at=at),
             ])
         s.add(SyncRun(kind="reconcile", status="ok", started_at=old, finished_at=old))  # the only one of its kind
         s.commit()
@@ -255,10 +261,77 @@ def test_retention_dry_run_matches_what_the_nightly_job_removes(companion):
 
 def test_retention_refuses_short_periods_and_unknown_tables(companion):
     c = TestClient(app)
-    for bad in ({"activity": 30}, {"assistant": 1}, {"sync_runs": 0}, {"sessions": -5}, {"reports": 99999},
+    for bad in ({"activity": 30}, {"assistant": 31}, {"tasks": 7}, {"messages": 6}, {"sync_runs": 0}, {"sessions": -5}, {"reports": 99999},
                 {"sale_line": 400}, {"credit_entry": 400}, {"activity": "200"}, {"activity": True}):
         assert c.put("/retention", json={"periods": bad, "confirm": True}).status_code == 422, bad
         assert c.post("/retention/preview", json={"periods": bad}).status_code == 422, bad
+
+
+def test_retention_keeps_open_work_and_unsettled_messages(companion):
+    old = _ago(days=400)
+    msg = {"next_attempt_at": old, "queued_at": old, "updated_at": old}
+    with companion() as s:
+        s.add(OrderDraft(request_id="used", lines=[], total=0, status="approved", purchases_seen=0))
+        s.add_all([Task(title=st, status=st, source="manual", created_at=old, ended_at=None if st == "open" else old)
+                   for st in ("open", "done", "cancelled")])
+        s.add_all([OutboundMessage(key=st, day=old.date(), status=st, **msg)
+                   for st in ("pending", "sending", "unknown", "sent", "skipped", "failed")])
+        # settled long ago by its clock, but its day can still be queued: without the row it would be sent again
+        s.add(OutboundMessage(key="weekly", day=date.today() - timedelta(days=outbox.CATCH_UP_DAYS), status="sent", **msg))
+        for kind, status, content in (("task", "draft", {}), ("task", "confirmed", {}), ("order", "draft", {"request_id": "waiting"}),
+                                      ("order", "draft", {"request_id": "used"})):
+            s.add(AssistantDraft(kind=kind, status=status, content=content, created_by="a", created_at=old))
+        s.commit()
+        retention.write(s, {"tasks": 8, "drafts": 1, "messages": 7})
+    assert retention.run() == {"tasks": 2, "drafts": 2, "messages": 3}
+    with companion() as s:
+        assert [t.status for t in s.scalars(select(Task))] == ["open"]
+        assert {m.key for m in s.scalars(select(OutboundMessage))} == {"pending", "sending", "unknown", "weekly"}
+        assert [(d.kind, d.content) for d in s.scalars(select(AssistantDraft).order_by(AssistantDraft.id))] == [
+            ("task", {}), ("order", {"request_id": "waiting"})]
+
+
+def test_clean_up_does_not_bring_a_finished_follow_up_back(companion):
+    order = late_order(companion)
+    switch(companion, ["late_orders"])
+    assert templates.run_templates(companion) == {"late_orders": 1}
+    with companion() as s:
+        t = s.scalar(select(Task))
+        t.status, t.ended_at = "done", _ago(days=100)
+        s.commit()
+        retention.write(s, {"tasks": 8})
+    assert retention.run() == {"tasks": 0}  # the order is still late
+    assert templates.run_templates(companion) == {"late_orders": 0}
+    with companion() as s:
+        s.get(OrderDraft, order).status = "cancelled"
+        s.commit()
+    assert retention.run() == {"tasks": 1}
+
+
+def test_status_shows_messages_that_failed_or_may_not_have_arrived(companion, monkeypatch):
+    monkeypatch.setattr(settings, "telegram_bot_token", "x")
+    monkeypatch.setattr(settings, "telegram_chat_id", "1")
+    assert _parts()["notifications"]["code"] == "sends_off"
+    switch(companion, sends=["daily"])
+    assert _parts()["notifications"]["code"] == "never"
+
+    def message(status, day, key="daily", **ago):
+        at = _ago(**(ago or {"minutes": 1}))
+        return OutboundMessage(key=key, day=date.today() - timedelta(days=day), status=status, error="lost" if status != "sent" else None,
+                               next_attempt_at=at, queued_at=at, updated_at=at)
+    _add(companion, message("failed", 30, days=30), NotificationLog(kind="telegram_daily", status="ok", detail="x, attempt 1"),
+         message("sent", 0))
+    assert _parts()["notifications"]["state"] == "ok"  # an old failure, and that kind works again
+    _add(companion, message("unknown", 1), NotificationLog(kind="telegram_daily", status="failed", detail="x, attempt 1"))
+    part = _parts()["notifications"]
+    assert (part["state"], part["code"], part["info"]["messages_unknown"]) == ("warning", "unsure", 1)
+    _add(companion, message("failed", 2))
+    part = _parts()["notifications"]
+    assert (part["state"], part["error"], part["info"]["messages_failed"]) == ("failing", "lost", 1)
+
+    monkeypatch.setattr(settings, "sync_enabled", True)
+    _add(companion, _run("rules", "ok", minutes=1), NotificationLog(kind="task_templates", status="failed", error="KeyError"))
+    assert _parts()["jobs"]["info"]["job"] == "task_templates" and _parts()["jobs"]["state"] == "failing"
 
 
 def test_retention_never_reaches_business_data(world):
@@ -315,6 +388,43 @@ def test_an_open_live_stream_ends_when_access_is_taken_away(users, monkeypatch):
         with pytest.raises(StopAsyncIteration):
             await anext(stream)
     asyncio.run(scenario())
+
+
+def test_long_running_work_stops_when_access_changes(users):  # noqa: F811
+    owner = users["owner1"]
+    me = next(u for u in owner.get("/users").json() if u["username"] == "pharma1")
+    user = CurrentUser(me["id"], "pharma1", "pharmacist")
+    recheck(user)
+    owner.patch(f"/users/{me['id']}", json={"role": "cashier"})
+    with pytest.raises(HTTPException) as e:
+        recheck(user)
+    assert e.value.status_code == 403
+    owner.patch(f"/users/{me['id']}", json={"active": False})
+    with pytest.raises(HTTPException) as e:
+        recheck(user)
+    assert e.value.status_code == 401
+
+
+def test_assistant_stops_reading_when_the_person_is_disabled_meanwhile(users, monkeypatch, companion):  # noqa: F811
+    """The model service is a local stand-in; the owner disables the person while it "thinks"."""
+    from fakes import FakeServer, message
+    owner = users["owner1"]
+    uid = next(u["id"] for u in owner.get("/users").json() if u["username"] == "pharma1")
+
+    def reply(*_):
+        owner.patch(f"/users/{uid}", json={"active": False})
+        return 200, message([{"type": "tool_use", "id": "t1", "name": "get_sales", "input": {}}], "tool_use")
+    fake = FakeServer(reply)
+    try:
+        monkeypatch.setattr(settings, "ai_enabled", True)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", fake.url)
+        assert users["pharma1"].post("/assistant/chat", json={"question": "How are sales?"}).status_code == 401
+    finally:
+        fake.close()
+    with companion() as s:
+        run = s.scalar(select(AssistantRun))
+        assert run.status == "failed" and run.tools_used == []  # nothing was read for them
 
 
 def test_sign_out_everyone_keeps_only_the_session_that_asked(users, companion):  # noqa: F811
@@ -385,6 +495,11 @@ def test_ai_allowance_caps_the_owners_setting(companion, monkeypatch):
     got = c.get("/settings").json()
     assert (got["assistant_daily_questions"], got["assistant_daily_tokens"]) == (20, 5000)  # 0 = no limit is capped too
     c.put("/settings", json={"assistant_daily_questions": 7})
+    monkeypatch.setattr(settings, "ai_max_monthly_tokens", 1000)
+    assert c.get("/settings").json()["assistant_monthly_tokens"] == 1000  # no limit of the owner's own
+    for own, effective in ((5000, 1000), (300, 300)):
+        c.put("/settings", json={"assistant_monthly_tokens": own})
+        assert c.get("/settings").json()["assistant_monthly_tokens"] == effective
     with companion() as s:
         assert appsettings.read_settings(s)["assistant_daily_questions"] == 7  # lower is the owner's choice
 

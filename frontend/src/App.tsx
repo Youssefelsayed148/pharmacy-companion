@@ -11,6 +11,7 @@ import { Home } from "./screens/Home";
 import { Orders } from "./screens/Orders";
 import { Report } from "./screens/Report";
 import { Stock } from "./screens/Stock";
+import { Tasks } from "./screens/Tasks";
 
 export function App() {
   return (
@@ -24,6 +25,7 @@ export function App() {
         <Route path="closing" element={<Gate min="cashier" feature="closing"><Closing /></Gate>} />
         <Route path="credit" element={<Gate min="pharmacist" feature="credit"><Credit /></Gate>} />
         <Route path="dues" element={<Gate min="pharmacist" feature="dues"><Dues /></Gate>} />
+        <Route path="tasks" element={<Gate min="pharmacist" feature="tasks"><Tasks /></Gate>} />
         <Route path="admin" element={<Gate min="owner"><Admin /></Gate>} />
         <Route path="assistant" element={<AssistantScreen />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -5,6 +5,7 @@ import type { Strings } from "../en";
 import { admin } from "./admin";
 import { assistant } from "./assistant";
 import { auth } from "./auth";
+import { automation } from "./automation";
 import { closing } from "./closing";
 import { common } from "./common";
 import { credit } from "./credit";
@@ -18,4 +19,4 @@ import { source } from "./source";
 import { stock } from "./stock";
 import { system } from "./system";
 
-export const ar: Strings = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin, source, system };
+export const ar: Strings = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin, source, automation, system };

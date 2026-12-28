@@ -92,9 +92,10 @@ class AssistantRun(Base):
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str | None] = mapped_column(Text)
     tools_used: Mapped[list] = mapped_column(JSONB, default=list)
-    status: Mapped[str] = mapped_column(String(20))  # ok | refused | failed
+    status: Mapped[str] = mapped_column(String(20))  # ok | refused | failed | blocked (over a limit, no model call)
     error: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(String(60))
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     username: Mapped[str | None] = mapped_column(String(60))  # who asked (caps are per user per day)
+    unverified: Mapped[list | None] = mapped_column(JSONB)  # numbers in the answer that came from no tool result

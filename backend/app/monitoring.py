@@ -5,19 +5,23 @@ import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app import backup, features
+from app.automation import config as automation
 from app.config import settings
 from app.db import get_session_factory
-from app.models import BackupRun, NotificationLog, ReportRun, SyncRun
+from app.models import BackupRun, NotificationLog, OutboundMessage, ReportRun, SyncRun
 from app.version import VERSION
 
 DAILY_LATE = timedelta(hours=30)  # a daily job is late after this, as for backups
 RULES_LATE = timedelta(hours=3)  # the rules run every hour
 STUCK_AFTER = timedelta(hours=1)
 RECENT = timedelta(hours=24)
+AUTOMATION_JOBS = ("task_templates", "telegram_outbox")  # every 5 minutes; they log failures only
+AUTOMATION_NOW = timedelta(minutes=11)
+MESSAGES_SHOWN = timedelta(days=7)
 GB = 1024**3
 # Space for backups, in sizes of the last good backup, with a floor for the first ones.
 SPACE_WARN, SPACE_FAIL = (10, 1 * GB), (2, GB // 4)
@@ -57,6 +61,11 @@ def _jobs(s: Session) -> dict:
     """Every other logged job, plus how often anything failed in the last day (also when it recovered)."""
     failed_24h = dict(s.execute(select(SyncRun.kind, func.count(SyncRun.id)).where(
         SyncRun.status == "failed", SyncRun.started_at > _now() - RECENT).group_by(SyncRun.kind)).all())
+    automation_failed = list(s.scalars(select(NotificationLog).where(
+        NotificationLog.kind.in_(AUTOMATION_JOBS), NotificationLog.status == "failed",
+        NotificationLog.created_at > _now() - RECENT).order_by(NotificationLog.id.desc())))
+    for r in automation_failed:
+        failed_24h[r.kind] = failed_24h.get(r.kind, 0) + 1
     info = {"failed_24h": sum(failed_24h.values()), "failed_kinds": sorted(failed_24h)}
     latest = list(s.scalars(select(SyncRun).where(
         SyncRun.id.in_(select(func.max(SyncRun.id)).group_by(SyncRun.kind))).order_by(SyncRun.kind)))
@@ -66,6 +75,8 @@ def _jobs(s: Session) -> dict:
     for r in latest:
         if r.status == "failed" and r.kind not in ("delta", "reconcile"):  # those two have their own part
             return _part("jobs", "failing", "failed", r.finished_at, r.error, job=r.kind, **info)
+    if automation_failed and _now() - automation_failed[0].created_at < AUTOMATION_NOW:
+        return _part("jobs", "failing", "failed", None, automation_failed[0].error, job=automation_failed[0].kind, **info)
     rules = _run_part(s, "jobs", "rules", RULES_LATE)
     if rules["state"] == "ok" and failed_24h:
         return _part("jobs", "warning", "recovered", _runs(s, "rules")[1].finished_at, None, **info)
@@ -96,17 +107,31 @@ def _reports(s: Session) -> dict:
 
 
 def _notifications(s: Session) -> dict:
+    """Scheduled messages that failed or may not have arrived: of the last week, and the latest of each kind."""
     if not features.enabled("telegram", s):
         return _part("notifications", "off", "module_off")
-    latest = list(s.scalars(select(NotificationLog).where(
-        NotificationLog.id.in_(select(func.max(NotificationLog.id)).group_by(NotificationLog.kind)))))
-    if not latest:
-        return _part("notifications", "warning", "never")
-    good_at = s.scalar(select(func.max(NotificationLog.created_at)).where(NotificationLog.status == "ok"))
-    failed = max((r for r in latest if r.status == "failed"), key=lambda r: r.id, default=None)
-    if failed is not None:
-        return _part("notifications", "failing", "failed", good_at, failed.error)
-    return _part("notifications", "ok", "ok", good_at)
+    good_at = s.scalar(select(func.max(NotificationLog.created_at)).where(
+        NotificationLog.status == "ok", NotificationLog.kind.like("telegram%")))
+    latest = select(func.max(OutboundMessage.id)).group_by(OutboundMessage.key)
+    open_ends = list(s.scalars(select(OutboundMessage).where(
+        OutboundMessage.status.in_(("failed", "unknown")),
+        or_(OutboundMessage.updated_at > _now() - MESSAGES_SHOWN, OutboundMessage.id.in_(latest))).order_by(OutboundMessage.id.desc())))
+    failed, unknown = ([m for m in open_ends if m.status == state] for state in ("failed", "unknown"))
+    info = {"messages_failed": len(failed), "messages_unknown": len(unknown)}
+    if failed:
+        return _part("notifications", "failing", "failed", good_at, failed[0].error, **info)
+    by_hand = s.scalar(select(NotificationLog).where(  # "Send to Telegram"; scheduled attempts say "attempt" and are above
+        NotificationLog.kind == "telegram_daily", func.coalesce(NotificationLog.detail, "").not_like("%, attempt %"))
+        .order_by(NotificationLog.id.desc()).limit(1))
+    if by_hand is not None and by_hand.status == "failed":
+        return _part("notifications", "failing", "failed", good_at, by_hand.error, **info)
+    if unknown:
+        return _part("notifications", "warning", "unsure", good_at, unknown[0].error, **info)
+    if good_at:
+        return _part("notifications", "ok", "ok", good_at, None, **info)
+    if not any(automation.read(s)["sends"].values()):
+        return _part("notifications", "off", "sends_off")
+    return _part("notifications", "warning", "never")
 
 
 def space_state(free: int, last_backup: int) -> tuple[str, str]:
@@ -153,5 +178,6 @@ def status() -> dict:
         "state": max((p["state"] for p in parts), key=RANK.__getitem__) if any(RANK[p["state"]] for p in parts) else "ok",
         "checked_at": _now().isoformat(), "version": VERSION, "parts": parts,
         "plan": settings.product_plan or None,
-        "ai_allowance": {"questions": settings.ai_max_daily_questions or None, "tokens": settings.ai_max_daily_tokens or None},
+        "ai_allowance": {"questions": settings.ai_max_daily_questions or None, "tokens": settings.ai_max_daily_tokens or None,
+                         "monthly_tokens": settings.ai_max_monthly_tokens or None},
     }

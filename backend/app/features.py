@@ -25,6 +25,7 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "assistant": ((), ()),
     "ai_assistant": ((), ()),
     "telegram": ((), ("reports",)),
+    "tasks": ((), ()),
 }
 # Proposed packaging (plan, section 8), not yet agreed: what the "core" plan includes. A module that is not listed
 # here, also a future one, needs "professional".

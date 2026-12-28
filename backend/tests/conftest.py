@@ -62,7 +62,7 @@ def world():
     fake.generate(LEGACY_ADMIN, ro_password, today=today, n_items=60, n_suppliers=5, days=30)
     with get_engine().begin() as c:
         c.execute(text(
-            "TRUNCATE item_rule, supplier_rule, order_event, supplier, item, batch, stock_level, sale_line, purchase_line, "
+            "TRUNCATE task, assistant_draft, outbound_message, item_rule, supplier_rule, order_event, supplier, item, batch, stock_level, sale_line, purchase_line, "
             "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run, shift, credit_entry, customer, supplier_invoice, supplier_payment, notification_log, assistant_run, backup_run, activity_log, app_session, app_user RESTART IDENTITY CASCADE"
         ))
     mapping, _ = load_mapping(settings.mapping_path)
@@ -92,7 +92,7 @@ def companion():
     """Empty companion database and a session factory (for hand-seeded rule tests)."""
     with get_engine().begin() as c:
         c.execute(text(
-            "TRUNCATE item_rule, supplier_rule, order_event, supplier, item, batch, stock_level, sale_line, purchase_line, "
+            "TRUNCATE task, assistant_draft, outbound_message, item_rule, supplier_rule, order_event, supplier, item, batch, stock_level, sale_line, purchase_line, "
             "sync_cursor, sync_run, mapping_version, alert, alert_action, settings, kpi_snapshot, order_draft, report_run, shift, credit_entry, customer, supplier_invoice, supplier_payment, notification_log, assistant_run, backup_run, activity_log, app_session, app_user RESTART IDENTITY CASCADE"
         ))
     return get_session_factory()

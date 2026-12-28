@@ -6,9 +6,9 @@ export const system = {
   plan: "Plan",
   plans: { core: "Core", professional: "Professional" } as Record<string, string>,
   planNone: "Everything included",
-  allowance: "AI allowance per person per day",
-  allowanceText: (questions: number | null, tokens: number | null) =>
-    `${questions ? `${questions} questions` : "no limit on questions"}, ${tokens ? `${tokens} tokens` : "no limit on tokens"}. Higher values in Settings are lowered to this.`,
+  allowance: "AI allowance",
+  allowanceText: (questions: number | null, tokens: number | null, monthly: number | null) =>
+    `${[questions ? `${questions} questions per person per day` : "", tokens ? `${tokens} tokens per person per day` : "", monthly ? `${monthly} tokens per month for the pharmacy` : ""].filter(Boolean).join(", ")}. Higher values in Settings are lowered to this.`,
   checkedAt: (when: string) => `Checked ${when}`,
   checkAgain: "Check again",
   lastGood: (when: string) => `Last worked: ${when}`,
@@ -30,15 +30,19 @@ export const system = {
     check_failed: "This part could not be checked.",
     sync_off: "Automatic work is switched off for this installation, including nightly backups and reports.",
     module_off: "This feature is off or not set up.",
+    sends_off: "No scheduled message is switched on. See Admin > Automation.",
+    unsure: "No clear answer came back for a message, so it may not have arrived. Check the chat, then see Admin > Automation.",
   } as Record<string, string>,
   failedCount: (n: number) => `${n} failed ${n === 1 ? "run" : "runs"} in the last 24 hours`,
+  messageCount: (failed: number, unknown: number) => [failed ? `${failed} not sent` : "", unknown ? `${unknown} not sure` : ""].filter(Boolean).join(", "),
   freeSpace: (free: string, copy: boolean) => `${free} free${copy ? " on the second copy" : ""}`,
   // retention
   keepTitle: "How long logs are kept",
-  keepIntro: "Empty means: keep everything. Sales, stock, orders, credit, dues, shifts and alerts are never removed here. Old backups still contain removed rows.",
+  keepIntro: "Empty means: keep everything. Sales, stock, orders, credit, dues, shifts and alerts are never removed here, nor open tasks, waiting drafts and messages that are not settled. Old backups still contain removed rows.",
   logs: {
     activity: "Activity log", sessions: "Ended sign-ins", sync_runs: "Sync and job runs", notifications: "Telegram messages log",
     reports: "Report runs (PDF files stay)", assistant: "Questions to the assistant",
+    drafts: "Decided assistant drafts", tasks: "Finished and cancelled tasks", messages: "Scheduled Telegram messages",
   } as Record<string, string>,
   logHint: (rows: number, min: number) => `${rows} ${rows === 1 ? "row" : "rows"} now. Days, at least ${min}.`,
   invalid: (name: string, min: number, max: number) => `${name}: enter whole days from ${min} to ${max}, or leave it empty.`,

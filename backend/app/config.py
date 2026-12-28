@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     # Language-model assistant (optional, off by default). The API key is read by the SDK from ANTHROPIC_API_KEY.
     ai_enabled: bool = False
     anthropic_model: str = "claude-opus-5-5"
+    # Models that may answer when the first one declines, comma-separated. Empty = the provider's own default.
+    anthropic_fallback_models: str = ""
 
     # Login. Keep true everywhere except local development and tests.
     auth_required: bool = True
@@ -38,6 +40,7 @@ class Settings(BaseSettings):
     # AI allowance per person per day: the owner's own limits cannot go above these; 0 = no ceiling.
     ai_max_daily_questions: int = 0
     ai_max_daily_tokens: int = 0
+    ai_max_monthly_tokens: int = 0  # for the whole pharmacy per month; 0 = no ceiling
     # Backups of the companion database. The count and hour are placeholders for the owner to set.
     backups_dir: str = str(Path(__file__).resolve().parents[2] / "backups")
     backup_keep_count: int = 14

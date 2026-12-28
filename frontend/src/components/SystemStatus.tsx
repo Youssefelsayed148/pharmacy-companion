@@ -9,11 +9,11 @@ import { StatusChip, type Tone } from "./StatusChip";
 
 interface Part {
   name: string; state: "ok" | "warning" | "failing" | "off"; code: string; at: string | null; error: string | null;
-  info: { failed_24h?: number; free_bytes?: number; place?: string };
+  info: { failed_24h?: number; free_bytes?: number; place?: string; messages_failed?: number; messages_unknown?: number };
 }
 interface Status {
   state: Part["state"]; checked_at: string; version: string; plan: string | null; parts: Part[];
-  ai_allowance: { questions: number | null; tokens: number | null };
+  ai_allowance: { questions: number | null; tokens: number | null; monthly_tokens: number | null };
 }
 
 const TONE: Record<Part["state"], Tone> = { ok: "ok", warning: "warn", failing: "danger", off: "neutral" };
@@ -47,6 +47,7 @@ export function SystemStatus() {
                 <p className="mt-1 text-[13px] text-muted tabular-nums">
                   {[p.at ? s.system.lastGood(dateTime(p.at)) : "",
                     p.info.failed_24h ? s.system.failedCount(p.info.failed_24h) : "",
+                    s.system.messageCount(p.info.messages_failed ?? 0, p.info.messages_unknown ?? 0),
                     p.info.free_bytes !== undefined ? s.system.freeSpace(gb(p.info.free_bytes), p.info.place === "copy") : ""].filter(Boolean).join(" · ")}
                 </p>
               </li>
@@ -55,8 +56,8 @@ export function SystemStatus() {
           <dl className="mt-3 grid gap-x-6 gap-y-1 rounded-xl bg-surface2 p-4 text-sm sm:grid-cols-[auto_1fr]">
             <dt className="text-muted">{s.system.version}</dt><dd className="font-semibold" dir="ltr"><bdi>{data.version}</bdi></dd>
             <dt className="text-muted">{s.system.plan}</dt><dd className="font-semibold">{data.plan ? s.system.plans[data.plan] ?? data.plan : s.system.planNone}</dd>
-            {data.ai_allowance.questions || data.ai_allowance.tokens ? (
-              <><dt className="text-muted">{s.system.allowance}</dt><dd>{s.system.allowanceText(data.ai_allowance.questions, data.ai_allowance.tokens)}</dd></>
+            {data.ai_allowance.questions || data.ai_allowance.tokens || data.ai_allowance.monthly_tokens ? (
+              <><dt className="text-muted">{s.system.allowance}</dt><dd>{s.system.allowanceText(data.ai_allowance.questions, data.ai_allowance.tokens, data.ai_allowance.monthly_tokens)}</dd></>
             ) : null}
           </dl>
           <p className="mt-2 text-xs text-muted">{s.system.checkedAt(dateTime(data.checked_at))}</p>
