@@ -92,6 +92,18 @@ function Undo-Update {
   Write-Host "This folder still holds the new files: put the previous ones back before the next 'docker compose up --build'."
 }
 
+# Without PHARMACY_TZ every docker compose command fails, so say first what to do.
+if (-not (Test-Path $EnvFile)) { Stop-Here "$EnvFile is missing" }
+if (-not $env:PHARMACY_TZ -and -not (Select-String -Path $EnvFile -Pattern '^PHARMACY_TZ=[^\s#]' -Quiet)) {
+  Stop-Here @"
+PHARMACY_TZ is not set in $EnvFile. Nothing was changed.
+Add one line with the pharmacy's own time zone (an IANA name), for example:
+  PHARMACY_TZ=Africa/Cairo
+It must be the zone the pharmacy system records its sales in: with another one, sales land in the wrong day or shift.
+Then run this script again, and afterwards use Admin > Data source > Check the connection, which compares the clocks.
+"@
+}
+
 if ($Rollback) {
   if (-not (Test-Path $State)) { Stop-Here "there is no update to undo ($State is missing)" }
   $info = @{}
@@ -101,7 +113,6 @@ if ($Rollback) {
 }
 
 Step "check that the current version is running"
-if (-not (Test-Path $EnvFile)) { Stop-Here "$EnvFile is missing" }
 foreach ($service in "db", "backend", "frontend") {
   if (-not (Invoke-Compose ps -q --status running $service)) { Stop-Here "$service is not running. Start the current version first: docker compose up -d" }
 }
@@ -118,6 +129,9 @@ function Undo-Build($text) { Reset-Tags; Stop-Here "$text. The current version w
 Step "build the new version (the current one keeps running)"
 Invoke-Compose build backend frontend
 if (-not (Test-Ok)) { Undo-Build "the build failed" }
+# an unknown zone name would silently mean UTC
+Invoke-Tool python -c "import os,zoneinfo; zoneinfo.ZoneInfo(os.environ['TZ'])"
+if (-not (Test-Ok)) { Undo-Build "PHARMACY_TZ in $EnvFile is not a known time zone (example: Africa/Cairo)" }
 $revision = Invoke-Tool python -m app.backup revision
 if (-not (Test-Ok)) { Undo-Build "could not read the database" }
 $info.OLD_REVISION = "$revision".Trim()
