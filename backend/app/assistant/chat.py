@@ -6,7 +6,7 @@ from datetime import date
 
 import anthropic
 
-from app.assistant.tools import TOOL_DEFS, run_tool
+from app.assistant.tools import run_tool, tool_defs
 from app.config import settings
 from app.db import get_session_factory
 from app.models import AssistantRun
@@ -62,7 +62,7 @@ def ask(question: str, history: list[dict] | None = None, username: str | None =
         for _ in range(MAX_TURNS):
             resp = client.beta.messages.create(
                 model=model, max_tokens=16000, system=SYSTEM.format(today=date.today().isoformat()),
-                tools=TOOL_DEFS, messages=messages, **extra)
+                tools=tool_defs(), messages=messages, **extra)
             tokens_in += resp.usage.input_tokens
             tokens_out += resp.usage.output_tokens
             if resp.stop_reason == "refusal":

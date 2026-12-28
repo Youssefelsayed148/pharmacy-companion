@@ -6,9 +6,10 @@ from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
 from app.db import get_session_factory
+from app.features import require_feature
 from app.reports.daily import build_daily, generate_daily_pdf
 
-router = APIRouter(dependencies=[Pharmacist])
+router = APIRouter(dependencies=[Pharmacist, require_feature("reports")])
 
 
 @router.get("/reports/daily")

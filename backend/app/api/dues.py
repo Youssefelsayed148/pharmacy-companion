@@ -15,10 +15,11 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_session_factory
 from app.events import bus
+from app.features import require_feature
 from app.finance.money import q, supplier_dues
 from app.models import PurchaseLine, Supplier, SupplierInvoice, SupplierPayment
 
-router = APIRouter(dependencies=[Pharmacist])
+router = APIRouter(dependencies=[Pharmacist, require_feature("dues")])
 
 
 class InvoiceIn(BaseModel):

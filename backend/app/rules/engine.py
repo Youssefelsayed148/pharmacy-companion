@@ -27,7 +27,7 @@ def run_rules(session_factory, as_of: date | None = None, kinds: list[str] | Non
     now = datetime.now(timezone.utc)
     result = {}
     with session_factory() as s:
-        for kind in kinds or list(RULES):
+        for kind in list(RULES) if kinds is None else kinds:
             candidates = {c.key: c for c in RULES[kind](s, as_of)}
             existing = {a.key: a for a in s.scalars(select(Alert).where(Alert.kind == kind))}
             new = resolved = reopened = 0

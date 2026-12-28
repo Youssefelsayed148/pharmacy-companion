@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import appsettings
 from app.db import get_session_factory
+from app.features import require_feature
 from app.models import SaleLine
 
 router = APIRouter()
@@ -71,7 +72,7 @@ def build_overview(session: Session, today: date | None = None) -> dict:
     }
 
 
-@router.get("/sales/overview", dependencies=[Cashier])
+@router.get("/sales/overview", dependencies=[Cashier, require_feature("sales")])
 def sales_overview() -> dict:
     """Sales today versus the same weekday last week, the last 14 days, and progress to the daily target."""
     with get_session_factory()() as s:

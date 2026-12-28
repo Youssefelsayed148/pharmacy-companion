@@ -10,9 +10,11 @@ from app.api.alerts import _visible, summary
 from app.api.orders import _groups
 from app.api.sales import build_overview
 from app.db import get_session_factory
+from app.features import refuse
 from app.models import Alert, Item
 
 router = APIRouter()
+QUESTION_MODULE = {"expiring": "expiry", "order": "shortage", "sales_today": "sales", "dead_stock": "dead_stock"}
 
 
 def _top(kind: str, n: int = 3) -> list[tuple[Alert, str]]:
@@ -25,16 +27,22 @@ def _top(kind: str, n: int = 3) -> list[tuple[Alert, str]]:
         return [(a, names.get(a.item_source_id, a.item_source_id)) for a in alerts]
 
 
+def _money(value) -> str | None:
+    return None if value is None else str(value)  # unknown stays unknown, never "None" or 0
+
+
 @router.get("/assistant/ask")
 def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"], user: CurrentUser = Depends(require("cashier"))) -> dict:
+    refuse("assistant")
+    refuse(QUESTION_MODULE[q])
     if q == "expiring":
         sm = summary()
         data = {
             "by_horizon": sm["expiring_by_horizon"],
             "likely_unsold_value": sm["expiring_likely_unsold_value"],
             "top": [{"item_name": name, "batch_no": a.payload.get("batch_no"),
-                     "days_left": a.payload.get("days_left"), "value_at_risk": str(a.value_at_risk),
-                     "likely_unsold_value": str(a.likely_unsold_value)} for a, name in _top("expiry")],
+                     "days_left": a.payload.get("days_left"), "value_at_risk": _money(a.value_at_risk),
+                     "likely_unsold_value": _money(a.likely_unsold_value)} for a, name in _top("expiry")],
         }
     elif q == "order":
         groups = _groups()
@@ -52,7 +60,7 @@ def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"], user: Curr
         sm = summary()
         data = {
             "items": sm["dead_stock"]["items"], "value": sm["dead_stock"]["value"],
-            "top": [{"item_name": name, "value_at_risk": str(a.value_at_risk),
+            "top": [{"item_name": name, "value_at_risk": _money(a.value_at_risk),
                      "last_sold_at": a.payload.get("last_sold_at")} for a, name in _top("dead_stock")],
         }
     return {"q": q, "data": data}
@@ -93,6 +101,7 @@ def chat(body: ChatIn, user: CurrentUser = Depends(require("pharmacist"))) -> di
 
     if not settings.ai_enabled:
         raise HTTPException(503, "The free-text assistant is switched off.")
+    refuse("ai_assistant")
     from app import appsettings
 
     with get_session_factory()() as s:

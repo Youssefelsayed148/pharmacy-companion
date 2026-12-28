@@ -13,9 +13,10 @@ from sqlalchemy import select
 from app.api.alerts import _visible
 from app.auth import CurrentUser, Pharmacist, log_activity, require
 from app.db import get_session_factory
+from app.features import require_feature
 from app.models import Alert, OrderDraft, Supplier
 
-router = APIRouter(dependencies=[Pharmacist])
+router = APIRouter(dependencies=[Pharmacist, require_feature("orders")])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -60,6 +61,7 @@ def _groups(supplier_source_id: str | None = None) -> list[dict]:
             "supplier_source_id": sup,
             "supplier_name": names.get(sup, "No supplier"),
             "est_total": str(total),
+            "lines_without_cost": sum(1 for l in lines if not l["est_line_total"]),  # not in est_total
             "lines": lines,
         })
     return out

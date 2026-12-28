@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
 from app.db import get_session_factory
+from app.features import enabled_alert_kinds
 from app.models import Alert
 from app.rules.engine import apply_action
 
@@ -16,7 +17,8 @@ router = APIRouter()
 def _visible(q):
     """Open alerts that are not snoozed."""
     now = datetime.now(timezone.utc)
-    return q.where(Alert.status == "open", or_(Alert.snoozed_until.is_(None), Alert.snoozed_until <= now))
+    return q.where(Alert.status == "open", or_(Alert.snoozed_until.is_(None), Alert.snoozed_until <= now),
+                   Alert.kind.in_(enabled_alert_kinds()))
 
 
 def _alert_dict(a: Alert) -> dict:
@@ -38,7 +40,7 @@ def list_alerts(
     """Alerts ranked by value at risk (largest first). Default: open and not snoozed."""
     with get_session_factory()() as s:
         q = select(Alert)
-        q = _visible(q) if status == "open" else q.where(Alert.status == status)
+        q = _visible(q) if status == "open" else q.where(Alert.status == status, Alert.kind.in_(enabled_alert_kinds(s)))
         if kind:
             q = q.where(Alert.kind == kind)
         if horizon is not None:
@@ -65,7 +67,10 @@ def summary() -> dict:
         unsold, _ = total("expiry", Alert.likely_unsold_value)
         _, shortages = total("shortage", Alert.id)
         dead_value, dead_count = total("dead_stock", Alert.value_at_risk)
+        unknown_cost = s.scalar(_visible(select(func.count()).where(
+            Alert.kind.in_(["expiry", "dead_stock"]), Alert.value_at_risk.is_(None))))
         return {
+            "alerts_with_unknown_cost": unknown_cost,
             "expiring_by_horizon": by_horizon,
             "expiring_likely_unsold_value": unsold,
             "items_below_minimum": shortages,
@@ -84,6 +89,9 @@ class ActionIn(BaseModel):
 @router.post("/alerts/{alert_id}/actions")
 def post_action(alert_id: int, body: ActionIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     with get_session_factory()() as s:
+        alert = s.get(Alert, alert_id)
+        if alert is not None and alert.kind not in enabled_alert_kinds(s):
+            raise HTTPException(404, "alert not found")
         try:
             row = apply_action(s, alert_id, **{**body.model_dump(), "actor": user.username})
         except LookupError as exc:

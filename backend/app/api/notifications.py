@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.db import get_session_factory
+from app.features import enabled, require_feature
 from app.models import NotificationLog
 from app.notify import telegram
 
@@ -16,10 +17,10 @@ router = APIRouter()
 @router.get("/notifications/status", dependencies=[Cashier])
 def status() -> dict:
     """What optional features are switched on. Never returns a token or key."""
-    return {"telegram_configured": telegram.configured(), "ai_enabled": settings.ai_enabled}
+    return {"telegram_configured": telegram.configured() and enabled("reports"), "ai_enabled": enabled("ai_assistant")}
 
 
-@router.post("/notifications/telegram/daily")
+@router.post("/notifications/telegram/daily", dependencies=[require_feature("reports")])
 def send_daily(day: Date | None = Query(None, alias="date"), user: CurrentUser = Depends(require("owner"))) -> dict:
     if not telegram.configured():
         raise HTTPException(409, "Telegram is not configured")

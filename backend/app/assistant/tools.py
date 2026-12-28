@@ -5,7 +5,7 @@ import json
 from datetime import date
 
 from app.api.alerts import summary
-from app.api.assistant import _top
+from app.api.assistant import _money, _top
 from app.api.credit import customers as credit_customers
 from app.api.dues import suppliers as dues_suppliers
 from app.api.orders import _groups
@@ -13,6 +13,7 @@ from app.api.sales import build_overview, day_stats
 from app.api.search import search
 from app.api.stock import item_detail
 from app.db import get_session_factory
+from app.features import states
 
 MAX_RESULT_CHARS = 8000
 
@@ -51,7 +52,7 @@ def _get_expiring(_: dict) -> dict:
     sm = summary()
     return {"by_horizon": sm["expiring_by_horizon"], "likely_unsold_value": sm["expiring_likely_unsold_value"],
             "top": [{"item_name": name, "batch_no": a.payload.get("batch_no"), "days_left": a.payload.get("days_left"),
-                     "value_at_risk": str(a.value_at_risk), "likely_unsold_value": str(a.likely_unsold_value)}
+                     "value_at_risk": _money(a.value_at_risk), "likely_unsold_value": _money(a.likely_unsold_value)}
                     for a, name in _top("expiry", 5)]}
 
 
@@ -66,7 +67,7 @@ def _get_shortages(_: dict) -> dict:
 def _get_dead_stock(_: dict) -> dict:
     sm = summary()
     return {"items": sm["dead_stock"]["items"], "value": sm["dead_stock"]["value"],
-            "top": [{"item_name": name, "value_at_risk": str(a.value_at_risk), "last_sold_at": a.payload.get("last_sold_at")}
+            "top": [{"item_name": name, "value_at_risk": _money(a.value_at_risk), "last_sold_at": a.payload.get("last_sold_at")}
                     for a, name in _top("dead_stock", 5)]}
 
 
@@ -93,11 +94,23 @@ HANDLERS = {"get_sales": _get_sales, "get_expiring": _get_expiring, "get_shortag
             "get_supplier_dues": _get_dues}
 
 
+TOOL_MODULE = {"get_sales": "sales", "get_expiring": "expiry", "get_shortages": "shortage",
+               "get_dead_stock": "dead_stock", "get_customer_credit": "credit", "get_supplier_dues": "dues"}
+
+
+def tool_defs() -> list[dict]:
+    """Only tools whose module is on are offered to the model."""
+    st = states()
+    return [t for t in TOOL_DEFS if t["name"] not in TOOL_MODULE or st[TOOL_MODULE[t["name"]]]["enabled"]]
+
+
 def run_tool(name: str, args: dict) -> tuple[str, bool]:
     """Returns (text for the model, is_error). Never raises: a bad call becomes an error result the model can read."""
     handler = HANDLERS.get(name)
     if handler is None:
         return f"Unknown tool {name}", True
+    if name in TOOL_MODULE and not states()[TOOL_MODULE[name]]["enabled"]:
+        return "That feature is switched off.", True
     try:
         text = json.dumps(handler(args or {}), default=str)
     except ValueError as exc:

@@ -14,10 +14,11 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_session_factory
 from app.events import bus
+from app.features import require_feature
 from app.finance.money import cash_difference, expected_cash, q
 from app.models import SaleLine, Shift
 
-router = APIRouter()
+router = APIRouter(dependencies=[require_feature("closing")])
 
 
 def _out(s: Shift) -> dict:

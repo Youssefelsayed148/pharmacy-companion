@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import appsettings
+from app.features import enabled_alert_kinds
 from app.api.sales import change_pct, day_stats
 from app.models import Alert, Item, ReportRun
 
@@ -35,7 +36,7 @@ def build_daily(session: Session, day: date) -> dict:
     rows = session.execute(
         select(Alert, Item.name)
         .outerjoin(Item, Item.source_id == Alert.item_source_id)
-        .where(Alert.status == "open")
+        .where(Alert.status == "open", Alert.kind.in_(enabled_alert_kinds(session)))
         .order_by(Alert.value_at_risk.desc().nulls_last(), Alert.id)
         .limit(ATTENTION_LIMIT)
     ).all()

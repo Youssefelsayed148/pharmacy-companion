@@ -11,10 +11,11 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_session_factory
 from app.events import bus
+from app.features import require_feature
 from app.finance.money import BUCKETS, credit_ageing, q
 from app.models import CreditEntry, Customer
 
-router = APIRouter(dependencies=[Pharmacist])
+router = APIRouter(dependencies=[Pharmacist, require_feature("credit")])
 
 
 class CustomerIn(BaseModel):

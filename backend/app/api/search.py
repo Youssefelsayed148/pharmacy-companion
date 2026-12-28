@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.db import get_session_factory
+from app.features import states
 from app.models import Batch, Item, Supplier
 
 router = APIRouter()
@@ -28,6 +29,9 @@ def search(q: str = "") -> dict:
                    for b, name in s.execute(
                        select(Batch, Item.name).join(Item, Item.source_id == Batch.item_source_id)
                        .where(Batch.batch_no.ilike(pattern, escape="\\")).order_by(Batch.batch_no).limit(LIMIT))]
-        suppliers = [{"supplier_source_id": x.source_id, "name": x.name} for x in s.scalars(
+        st = states(s)
+        if not st["expiry"]["enabled"]:
+            batches = []
+        suppliers = [] if not (st["orders"]["enabled"] or st["dues"]["enabled"]) else [{"supplier_source_id": x.source_id, "name": x.name} for x in s.scalars(
             select(Supplier).where(Supplier.name.ilike(pattern, escape="\\")).order_by(Supplier.name).limit(LIMIT))]
     return {"items": items, "batches": batches, "suppliers": suppliers}
