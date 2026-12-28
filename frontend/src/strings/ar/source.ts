@@ -6,7 +6,7 @@ export const source: Strings["source"] = {
   featuresTitle: "الميزات",
   featuresIntro: "الجزء المغلق يختفي من كل مكان ويرفضه الخادم. سجلاته محفوظة.",
   features: {
-    expiry: "مركز الصلاحية", shortage: "تنبيهات النواقص", orders: "الطلبات", dead_stock: "المخزون الراكد", overstock: "مخزون زائد", sales: "أرقام المبيعات",
+    expiry: "مركز الصلاحية", shortage: "تنبيهات النواقص", orders: "الطلبات", price_comparison: "مقارنة أسعار الموردين (فعّلها فقط بعد التأكد أن التكاليف للوحدة نفسها)", dead_stock: "المخزون الراكد", overstock: "مخزون زائد", sales: "أرقام المبيعات",
     reports: "التقرير اليومي", closing: "إقفال الوردية", credit: "آجل العملاء", dues: "مستحقات الموردين",
     assistant: "أسئلة المساعد الثابتة", ai_assistant: "المساعد النصي (ذكاء اصطناعي)", telegram: "تقرير تيليجرام",
   },

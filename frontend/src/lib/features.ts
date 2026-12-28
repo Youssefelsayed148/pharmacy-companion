@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 
 export type FeatureName =
-  | "expiry" | "shortage" | "orders" | "dead_stock" | "overstock" | "sales" | "reports" | "closing" | "credit" | "dues"
+  | "expiry" | "shortage" | "orders" | "price_comparison" | "dead_stock" | "overstock" | "sales" | "reports" | "closing" | "credit" | "dues"
   | "assistant" | "ai_assistant" | "telegram";
 export type Features = Record<FeatureName, { enabled: boolean; reason: string | null }>;
 

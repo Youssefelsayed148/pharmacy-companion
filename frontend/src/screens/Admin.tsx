@@ -339,7 +339,7 @@ function SettingsTab() {
 
 // ---------- Planning ----------
 
-const PLAN = { rate_window_days: [7, 365], lead_time_days: [0, 365], cover_days: [1, 365], overstock_days: [14, 1095], dead_stock_days: [7, 1095] } as const;
+const PLAN = { rate_window_days: [7, 365], lead_time_days: [0, 365], cover_days: [1, 365], overstock_days: [14, 1095], dead_stock_days: [7, 1095], on_order_days: [1, 365] } as const;
 type PlanKey = keyof typeof PLAN;
 const PLAN_KEYS = Object.keys(PLAN) as PlanKey[];
 
@@ -348,12 +348,17 @@ function PlanningCard() {
   const qc = useQueryClient();
   const toast = useToast();
   const [f, setF] = useState<Partial<Record<PlanKey, string>>>({});
+  const [budget, setBudget] = useState<string>();
   const [err, setErr] = useState("");
-  const save = useMutation({ mutationFn: (b: Partial<Record<PlanKey, number | null>>) => api<Settings>("/settings", { method: "PUT", body: JSON.stringify(b) }) });
+  const save = useMutation({ mutationFn: (b: Partial<Record<PlanKey, number | null>> & { monthly_purchase_budget?: string | null }) => api<Settings>("/settings", { method: "PUT", body: JSON.stringify(b) }) });
   if (!data) return null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const body: Partial<Record<PlanKey, number | null>> = {};
+    const body: Partial<Record<PlanKey, number | null>> & { monthly_purchase_budget?: string | null } = {};
+    if (budget !== undefined) {
+      if (budget.trim() && !/^\d+(\.\d{1,2})?$/.test(budget.trim())) return setErr(s.admin.budgetInvalid);
+      body.monthly_purchase_budget = budget.trim() || null;
+    }
     for (const k of PLAN_KEYS) {
       const v = f[k]?.trim();
       if (v === undefined) continue;
@@ -363,7 +368,7 @@ function PlanningCard() {
     }
     setErr("");
     save.mutate(body, {
-      onSuccess: (r) => { qc.setQueryData(["settings"], r); qc.invalidateQueries(); setF({}); toast(s.admin.settingsSaved); },
+      onSuccess: (r) => { qc.setQueryData(["settings"], r); qc.invalidateQueries(); setF({}); setBudget(undefined); toast(s.admin.settingsSaved); },
       onError: () => setErr(s.admin.actionFailed),
     });
   };
@@ -373,6 +378,7 @@ function PlanningCard() {
       <p className="mt-1 text-sm text-muted">{s.admin.planIntro}</p>
       <form onSubmit={submit} noValidate className="mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
         {PLAN_KEYS.map((k) => <Field key={k} id={`plan-${k}`} label={s.admin.plan[k]} inputMode="numeric" autoComplete="off" value={f[k] ?? String(data[k])} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} />)}
+        <Field id="plan-budget" label={s.admin.budget} hint={s.admin.budgetHint} inputMode="decimal" autoComplete="off" value={budget ?? data.monthly_purchase_budget ?? ""} onChange={(e) => setBudget(e.target.value)} />
         {err ? <p role="alert" className="rounded-xl bg-danger-bg p-3 text-[13px] text-danger sm:col-span-2">{err}</p> : null}
         <div className="sm:col-span-2"><button type="submit" disabled={save.isPending} className={primaryBtn}>{save.isPending ? s.admin.saving : s.admin.saveSettings}</button></div>
       </form>

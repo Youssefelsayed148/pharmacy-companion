@@ -56,7 +56,7 @@ export function Home() {
         why={`${h["30"].likely_unsold_value === null ? s.home.soonWhyUnknown(money(h["30"].value_at_risk, c)) : s.home.soonWhy(money(h["30"].value_at_risk, c), money(h["30"].likely_unsold_value, c))}${h["30"].unsold_unknown && h["30"].likely_unsold_value !== null ? ` ${s.home.soonPartial(h["30"].unsold_unknown)}` : ""}`}
         actions={[{ label: s.home.soonAction, primary: true, onClick: () => nav("/expiry?tab=30") }]} />,
     });
-    if (money_ && summary.items_below_minimum > 0) {
+    if (money_ && on("orders") && summary.items_below_minimum > 0) {
       const total = (orders ?? []).reduce((a, g) => a + Number(g.est_total), 0);
       list.push({
         key: "order", impact: total,

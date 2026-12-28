@@ -19,7 +19,8 @@ export interface Settings {
   report_hour: number;
   assistant_daily_questions: number;
   assistant_daily_tokens: number;
-  rate_window_days: number; lead_time_days: number; cover_days: number; dead_stock_days: number; overstock_days: number;
+  rate_window_days: number; lead_time_days: number; cover_days: number; dead_stock_days: number; overstock_days: number; on_order_days: number;
+  monthly_purchase_budget: Money | null;
 }
 
 export interface AlertPayload { [k: string]: unknown }
@@ -61,10 +62,21 @@ export interface KpiHistory {
 
 export interface OrderLine {
   alert_id: number; item_source_id: string; item_name: string; supplier_source_id: string | null;
-  stock: number; min_qty: number; units_sold_in_window: number; window_days: number; daily_rate: string;
+  stock: number; min_qty: number; units_sold_in_window: number | null; window_days: number | null; daily_rate: string | null;
   lead_time_days: number; cover_days: number; suggested_qty: number; est_unit_cost: Money | null; est_line_total: Money | null;
+  reason: "shortage" | "stockout_risk"; on_order_qty: number; needed_qty: number; pack_size: number | null; min_order_qty: number | null;
+  days_of_cover: number | null; over_budget?: boolean;
+  other_prices: { supplier_source_id: string; supplier_name: string; unit_cost: Money; purchased_on: string }[];
 }
-export interface OrderGroup { supplier_source_id: string | null; supplier_name: string; est_total: Money; lines: OrderLine[]; lines_without_cost: number }
+export interface SupplierRule { lead_time_days: number | null; min_order_value: Money | null }
+export interface OrderBudget { budget: Money | null; bought: Money | null; on_order: Money; left: Money | null; on_order_lines_without_cost: number }
+export type OrderState = "waiting" | "partly_received" | "received" | "late" | "cancelled" | "closed" | "untracked";
+export interface OrderRecord {
+  id: number; supplier_source_id: string | null; supplier_name: string | null; total: Money; state: OrderState; actor: string | null; approved_at: string;
+  lines: { item_source_id: string; item_name: string; qty: number; suggested_qty?: number | null; est_unit_cost: Money | null; received_qty: number | null; received_unit_cost: Money | null }[];
+  events: { event: string; actor: string | null; at: string }[];
+}
+export interface OrderGroup { supplier_source_id: string | null; supplier_name: string; est_total: Money; lines: OrderLine[]; lines_without_cost: number; rule: SupplierRule }
 
 export interface StockRow {
   item_source_id: string; name: string; supplier_name: string | null; stock: number | null; min_qty: number | null;

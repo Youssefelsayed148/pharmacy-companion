@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { QuantityStepper } from "../components/QuantityStepper";
+import { OrderBudgetCard, OrderHistory, SupplierRuleForm } from "../components/OrderExtras";
+import { SegmentedTabs } from "../components/SegmentedTabs";
 import { StatusChip } from "../components/StatusChip";
 import { apiUrl } from "../lib/api";
-import { money } from "../lib/format";
-import { useOrders, useSettings } from "../lib/queries";
+import { money, shortDate } from "../lib/format";
+import { useOrders, useRefreshOrders, useSettings } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import type { OrderGroup, OrderLine } from "../lib/types";
 import { s } from "../strings";
@@ -17,7 +18,8 @@ const qtyOf = (l: OrderLine, edits: Edits) => (edits[l.alert_id]?.base === l.sug
 function OrderCard({ group, currency }: { group: OrderGroup; currency: string | null }) {
   const [, setParams] = useSearchParams();
   const toast = useToast();
-  const qc = useQueryClient();
+  const refresh = useRefreshOrders();
+  const request = useRef({ body: "", id: "" });
   const [edits, setEdits] = useState<Edits>({});
   const [pending, setPending] = useState(false);
   const name = group.supplier_source_id ? group.supplier_name : s.orders.noSupplier;
@@ -29,16 +31,21 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
 
   const approve = async (format: "csv" | "xlsx") => {
     setPending(true);
+    const order = {
+      supplier_source_id: group.supplier_source_id,
+      lines: group.lines.filter((l) => qty(l) > 0).map((l) => ({ item_source_id: l.item_source_id, qty: qty(l), est_unit_cost: l.est_unit_cost, on_order_qty: l.on_order_qty })),
+    };
+    // The same order sent again (lost answer, double click) keeps its id, so the server records it once.
+    const body = JSON.stringify(order);
+    if (request.current.body !== body) request.current = { body, id: newId() };
     try {
       const res = await fetch(apiUrl(`/orders/approve?format=${format}`), {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          supplier_source_id: group.supplier_source_id,
-          lines: group.lines.map((l) => ({ item_source_id: l.item_source_id, item_name: l.item_name, qty: qty(l), est_unit_cost: l.est_unit_cost })),
-        }),
+        body: JSON.stringify({ ...order, request_id: request.current.id }),
       });
       if (res.status === 401) window.dispatchEvent(new Event("companion:unauthorized"));
       if (res.status === 403) window.dispatchEvent(new Event("companion:forbidden"));
+      if (res.status === 409) { toast(s.orders.changed); refresh(); return; }
       if (!res.ok) throw new Error(String(res.status));
       const draftId = res.headers.get("X-Order-Draft-Id");
       const url = URL.createObjectURL(await res.blob());
@@ -51,7 +58,9 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
       a.remove();
       URL.revokeObjectURL(url);
       toast(s.orders.approved(draftId));
-      qc.invalidateQueries({ queryKey: ["orders"] });
+      request.current = { body: "", id: "" };
+      setEdits({});
+      refresh();
     } catch {
       toast(s.orders.approveFailed);
     } finally {
@@ -73,7 +82,12 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
               <div className="min-w-0">
                 <button type="button" onClick={() => openItem(l.item_source_id)} aria-label={s.orders.openItemLabel(l.item_name)}
                   className="text-start text-[15px] font-bold text-brand hover:underline">{l.item_name}</button>
-                <p className="mt-0.5 text-[13px] text-muted">{s.orders.inStock(l.stock, l.min_qty)}</p>
+                <p className="mt-0.5 text-[13px] text-muted">{s.orders.inStock(l.stock, l.min_qty)}{l.days_of_cover === null ? "" : ` · ${s.orders.lasts(l.days_of_cover)}`}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {l.reason === "stockout_risk" ? <StatusChip tone="warn">{s.orders.runningOut}</StatusChip> : null}
+                  {l.on_order_qty > 0 ? <StatusChip tone="brand">{s.orders.onOrder(l.on_order_qty)}</StatusChip> : null}
+                  {l.over_budget ? <StatusChip tone="danger">{s.orders.overBudget}</StatusChip> : null}
+                </div>
               </div>
               <div className="flex items-center gap-4">
                 <QuantityStepper value={qty(l)} label={s.orders.quantityLabel(l.item_name)}
@@ -90,14 +104,25 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl bg-surface2 p-3 sm:grid-cols-4">
                 <Fact label={s.orders.explainRows.stock} value={String(l.stock)} />
                 <Fact label={s.orders.explainRows.min} value={String(l.min_qty)} />
-                <Fact label={s.orders.explainRows.sold(l.window_days)} value={String(l.units_sold_in_window)} />
-                <Fact label={s.orders.explainRows.rate} value={s.orders.perDay(l.daily_rate)} />
+                <Fact label={l.window_days === null ? s.orders.explainRows.soldUnknown : s.orders.explainRows.sold(l.window_days)} value={String(l.units_sold_in_window ?? s.noValue)} />
+                <Fact label={s.orders.explainRows.rate} value={l.daily_rate === null ? s.noValue : s.orders.perDay(l.daily_rate)} />
+                <Fact label={s.orders.explainRows.onOrder} value={String(l.on_order_qty)} />
+                <Fact label={s.orders.explainRows.needed} value={String(l.needed_qty)} />
+                {l.pack_size ? <Fact label={s.orders.explainRows.pack} value={String(l.pack_size)} /> : null}
+                {l.min_order_qty ? <Fact label={s.orders.explainRows.smallest} value={String(l.min_order_qty)} /> : null}
                 <Fact label={s.orders.explainRows.lead} value={String(l.lead_time_days)} />
                 <Fact label={s.orders.explainRows.cover} value={String(l.cover_days)} />
                 <Fact label={s.orders.explainRows.suggested} value={String(l.suggested_qty)} />
                 <Fact label={s.orders.explainRows.unitCost} value={l.est_unit_cost === null ? s.orders.noCost : money(l.est_unit_cost, currency)} />
               </dl>
-              <p className="mt-2 text-muted">{s.orders.formula}</p>
+              <p className="mt-2 text-muted">{l.daily_rate === null ? s.orders.formulaNoRate : s.orders.formula}</p>
+              {l.other_prices.length > 0 ? (
+                <div className="mt-2">
+                  <p className="font-semibold">{s.orders.pricesTitle}</p>
+                  <ul className="mt-1">{l.other_prices.map((p) => <li key={p.supplier_source_id} className="tabular-nums">{p.supplier_name}: {money(p.unit_cost, currency)} · {shortDate(p.purchased_on)}</li>)}</ul>
+                  <p className="mt-1 text-muted">{s.orders.pricesNote}</p>
+                </div>
+              ) : null}
             </details>
           </li>
         ))}
@@ -106,6 +131,7 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
         <div>
           <div className="text-xs font-semibold text-muted">{s.orders.estimatedTotal}</div>
           <div className="text-xl font-extrabold tabular-nums">{money(total, currency)}</div>
+          {group.rule.min_order_value !== null && total < Number(group.rule.min_order_value) && total > 0 ? <p className="mt-0.5 text-xs font-semibold text-warn">{s.orders.belowMinimum(money(group.rule.min_order_value, currency))}</p> : null}
           {noCost > 0 ? <p className="mt-0.5 text-xs text-muted">{s.orders.excluded(noCost)}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -119,8 +145,14 @@ function OrderCard({ group, currency }: { group: OrderGroup; currency: string | 
           </button>
         </div>
       </div>
+      {group.supplier_source_id ? <SupplierRuleForm key={JSON.stringify(group.rule)} supplierId={group.supplier_source_id} name={name} rule={group.rule} /> : null}
     </section>
   );
+}
+
+/** crypto.randomUUID needs https; the pharmacy network may use plain http. */
+function newId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -131,6 +163,8 @@ export function Orders() {
   const { data, isLoading, isError, refetch } = useOrders();
   const { data: settings } = useSettings();
   const currency = settings?.currency ?? null;
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "history" ? "history" : "draft";
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
       <div>
@@ -138,7 +172,10 @@ export function Orders() {
         <p className="mt-1.5 text-[15px] text-muted">{s.orders.subtitle}</p>
         <a href={apiUrl("/orders/export.xlsx")} download className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-brand hover:bg-surface2">{s.orders.downloadXlsx}</a>
       </div>
-      {isError ? (
+      <SegmentedTabs value={tab} label={s.orders.tabsLabel} onChange={(v) => setParams({ tab: v }, { replace: true })}
+        tabs={[{ value: "draft", label: s.orders.tabDraft }, { value: "history", label: s.orders.tabHistory }]} />
+      {tab === "draft" ? <OrderBudgetCard currency={currency} /> : null}
+      {tab === "history" ? <OrderHistory currency={currency} /> : isError ? (
         <div role="alert" className="rounded-xl bg-danger-bg p-4 text-danger">
           <p>{s.error}</p>
           <button type="button" onClick={() => refetch()} className="mt-2 rounded-[10px] border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold text-text">{s.retry}</button>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "./api";
 import type {
-  ActivityRow, Alert, AlertHistoryRow, AlertSummary, AppUserRow, AssistantAnswer, AssistantKind, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, CreditCustomerDetail, CreditOverview, DailyReport, DuesOverview, DuesSupplierDetail, ForecastCheck, ItemDetail, ItemRule, KpiHistory, NotificationStatus, OrderGroup, Outcome, QualityReport, SalesOverview, SearchResults, Settings, Shift, StockList, SyncStatus, UnbilledPurchase,
+  OrderBudget, OrderRecord, SupplierRule, ActivityRow, Alert, AlertHistoryRow, AlertSummary, AppUserRow, AssistantAnswer, AssistantKind, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, CreditCustomerDetail, CreditOverview, DailyReport, DuesOverview, DuesSupplierDetail, ForecastCheck, ItemDetail, ItemRule, KpiHistory, NotificationStatus, OrderGroup, Outcome, QualityReport, SalesOverview, SearchResults, Settings, Shift, StockList, SyncStatus, UnbilledPurchase,
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
@@ -59,6 +59,25 @@ export function useSaveRule(id: string) {
   return useMutation({
     mutationFn: (rule: ItemRule) => api<ItemRule>(`/items/${encodeURIComponent(id)}/rule`, { method: "PUT", body: JSON.stringify(rule) }),
     onSuccess: () => { for (const key of ["item", "stock", "alerts", "summary", "orders"]) qc.invalidateQueries({ queryKey: [key] }); },
+  });
+}
+
+const ORDER_KEYS = ["orders", "order-history", "order-budget", "alerts", "summary", "item", "stock"];
+export const useOrderHistory = () => useQuery({ queryKey: ["order-history"], queryFn: () => api<OrderRecord[]>("/orders?limit=50") });
+export const useOrderBudget = () => useQuery({ queryKey: ["order-budget"], queryFn: () => api<OrderBudget>("/orders/budget") });
+export function useRefreshOrders() {
+  const qc = useQueryClient();
+  return () => { for (const key of ORDER_KEYS) qc.invalidateQueries({ queryKey: [key] }); };
+}
+export function useEndOrder() {
+  const refresh = useRefreshOrders();
+  return useMutation({ mutationFn: (v: { id: number; end: "cancel" | "close" }) => post(`/orders/${v.id}/${v.end}`, {}), onSettled: refresh });
+}
+export function useSaveSupplierRule(id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: (rule: SupplierRule) => api<SupplierRule>(`/orders/suppliers/${encodeURIComponent(id)}/rule`, { method: "PUT", body: JSON.stringify(rule) }),
+    onSuccess: refresh,
   });
 }
 
