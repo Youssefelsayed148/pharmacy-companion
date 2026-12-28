@@ -89,14 +89,15 @@ def _usage_today(username: str) -> tuple[int, int]:
         n, tok = s.execute(select(func.count(AssistantRun.id),
                                   func.coalesce(func.sum(func.coalesce(AssistantRun.input_tokens, 0)
                                                          + func.coalesce(AssistantRun.output_tokens, 0)), 0))
-                           .where(AssistantRun.username == username, AssistantRun.asked_at >= start)).one()
+                           .where(AssistantRun.username == username, AssistantRun.asked_at >= start,
+                                  AssistantRun.status != "blocked")).one()
     return int(n), int(tok)
 
 
 @router.post("/assistant/chat")
 def chat(body: ChatIn, user: CurrentUser = Depends(require("pharmacist"))) -> dict:
     """Free-text question (Arabic or English). Off unless AI_ENABLED=true. Uses only the fixed read-only tools."""
-    from app.assistant.chat import AssistantError, ask
+    from app.assistant.chat import AssistantError, ask, record, tokens_this_month
     from app.config import settings
 
     if not settings.ai_enabled:
@@ -108,11 +109,20 @@ def chat(body: ChatIn, user: CurrentUser = Depends(require("pharmacist"))) -> di
         caps = appsettings.read_settings(s)
     questions, tokens = _usage_today(user.username)
     max_q, max_t = caps["assistant_daily_questions"], caps["assistant_daily_tokens"]
+    budget = caps["assistant_monthly_tokens"]
+    left = None if budget is None else budget - tokens_this_month()
+
+    def block(message: str) -> HTTPException:
+        record(user, body.question, "blocked", error=message)
+        return HTTPException(429, message)
+
+    if left is not None and left <= 0:
+        raise block("Monthly limit reached: the pharmacy has used its assistant allowance for this month. An owner can change it.")
     if max_q and questions >= max_q:
-        raise HTTPException(429, f"Daily limit reached: {max_q} questions per person per day. Try again tomorrow.")
+        raise block(f"Daily limit reached: {max_q} questions per person per day. Try again tomorrow.")
     if max_t and tokens >= max_t:
-        raise HTTPException(429, "Daily limit reached: the assistant has used its allowance for today. Try again tomorrow.")
+        raise block("Daily limit reached: the assistant has used its allowance for today. Try again tomorrow.")
     try:
-        return ask(body.question, [t.model_dump() for t in body.history], username=user.username)
+        return ask(body.question, [t.model_dump() for t in body.history], user, left)
     except AssistantError as exc:
         raise HTTPException(502, str(exc))

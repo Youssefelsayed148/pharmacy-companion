@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # Language-model assistant (optional, off by default). The API key is read by the SDK from ANTHROPIC_API_KEY.
     ai_enabled: bool = False
     anthropic_model: str = "claude-opus-5-5"
+    # Models that may answer when the first one declines, comma-separated. Empty = the provider's own default.
+    anthropic_fallback_models: str = ""
 
     # Login. Keep true everywhere except local development and tests.
     auth_required: bool = True

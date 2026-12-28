@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app import features
 from app.adapters.base import get_adapter
+from app.auth import LOCAL
 from app.assistant.tools import run_tool, tool_defs
 from app.config import settings
 from app.main import app
@@ -54,8 +55,8 @@ def test_a_switched_off_module_is_refused_by_every_entry_point(companion):
     assert client.post("/orders/approve", json={"lines": []}).status_code == 404
     assert client.post("/credit/customers", json={"name": "x"}).status_code == 404
     assert [a["kind"] for a in client.get("/items/A").json()["alerts"]] == ["expiry"]
-    assert "get_shortages" not in {t["name"] for t in tool_defs()}
-    assert run_tool("get_shortages", {}) == ("That feature is switched off.", True)
+    assert "get_shortages" not in {t["name"] for t in tool_defs(LOCAL)}
+    assert run_tool("get_shortages", {}, LOCAL) == ("That feature is switched off.", True)
     with companion() as s:  # history is kept, only hidden
         assert s.scalars(select(Alert).where(Alert.kind == "shortage")).one().status == "open"
     assert client.put("/features", json={"nonsense": True}).status_code == 422

@@ -9,7 +9,7 @@ from app.models import Setting
 
 PLANNING = ("rate_window_days", "lead_time_days", "cover_days", "dead_stock_days", "overstock_days", "on_order_days")
 KEYS = ("currency", "daily_target", "owner_name", "pharmacy_name", "report_hour", "monthly_purchase_budget",
-        "assistant_daily_questions", "assistant_daily_tokens", *PLANNING)
+        "assistant_daily_questions", "assistant_daily_tokens", "assistant_monthly_tokens", *PLANNING)
 DEFAULT_REPORT_HOUR = 21
 
 
@@ -17,7 +17,8 @@ def read_settings(session: Session) -> dict:
     out = {"currency": None, "daily_target": None, "owner_name": None, "pharmacy_name": None,
            "report_hour": DEFAULT_REPORT_HOUR, "monthly_purchase_budget": None,
            "assistant_daily_questions": env.assistant_daily_questions,
-           "assistant_daily_tokens": env.assistant_daily_tokens}
+           "assistant_daily_tokens": env.assistant_daily_tokens,
+           "assistant_monthly_tokens": None}  # None: no budget set
     from app.rules.common import DEFAULTS
     out |= {k: DEFAULTS[k] for k in PLANNING}
     for row in session.scalars(select(Setting).where(Setting.key.in_(KEYS))):
