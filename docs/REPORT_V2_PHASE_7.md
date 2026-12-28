@@ -17,6 +17,7 @@ Tested on FAKE data only. No outside service was called.
 - **Offline:** API answers are never cached, a clear message shows when the companion cannot be reached, and a PC without
   internet keeps working with its own companion (before, the page paused itself).
 - Found and fixed: `FEATURES_DISABLED` and `MAPPING_PATH` from `.env` never reached the backend in Docker.
+- Also fixed: in Arabic, every screen with tabs was laid out left to right.
 - Documents: `SUPPORTED_CONNECTORS.md`, `ONBOARDING.md`, runbook, pilot scorecard template. CI workflow, without secrets or deployment.
 - No migration was needed.
 
