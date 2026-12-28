@@ -125,7 +125,7 @@ export interface AssistantAnswer {
     likely_unsold_value?: Money;
     top?: { item_name: string; batch_no?: string | null; days_left?: number; value_at_risk: Money; likely_unsold_value?: Money; last_sold_at?: string | null }[];
     items_below_minimum?: number;
-    suppliers?: { supplier_name: string; lines: number; est_total: Money }[];
+    suppliers?: { supplier_name: string; lines: number; est_total?: Money }[]; // no total for a cashier
     today?: SalesOverview["today"];
     same_day_last_week?: SalesOverview["same_day_last_week"];
     change_pct?: number | null;

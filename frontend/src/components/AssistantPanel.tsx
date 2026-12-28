@@ -13,10 +13,11 @@ const NEEDS: Record<AssistantKind, FeatureName> = { expiring: "expiry", order: "
 
 /** Keyword match to one of the four fixed questions. No language model is called. */
 function matchKind(text: string): AssistantKind | null {
-  const t = text.toLowerCase();
-  if (/expir|date|shelf/.test(t)) return "expiring";
-  if (/order|short|below|reorder|minimum|buy/.test(t)) return "order";
-  if (/sale|sold|today|revenue|income/.test(t)) return "sales_today";
+  const t = text.toLowerCase().replace(/[\u064B-\u0652]/g, ""); // Arabic vowel marks do not matter
+  if (/راكد|ركود|بطيء|لا يباع/.test(t)) return "dead_stock";
+  if (/expir|date|shelf|صلاحي|[تين]نتهي|منتهي|انتها/.test(t)) return "expiring";
+  if (/order|short|below|reorder|minimum|buy|طلب|نقص|ناقص|نواقص|الحد الأدنى|شراء|[أا]شتري/.test(t)) return "order";
+  if (/sale|sold|today|revenue|income|مبيع|بيع|باع|بعنا|اليوم|[إا]يراد/.test(t)) return "sales_today";
   if (/dead|slow|stuck|not sell/.test(t)) return "dead_stock";
   return null;
 }
@@ -38,7 +39,10 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
     setMsgs((p) => [...p, { id: idRef.current++, from, text: t, ...extra }]);
     setTimeout(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }), 0);
   };
+  // One question at a time: a second one would make the first answer disappear.
+  const busy = ask.isPending || chat.isPending;
   const run = (kind: AssistantKind) => {
+    if (busy) return;
     push("you", s.assistant.prompts[kind]);
     ask.mutate(kind, {
       onSuccess: (a) => push("bot", s.assistant.answer[kind](a.data, settings?.currency ?? null)),
@@ -48,7 +52,7 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t) return;
+    if (!t || busy) return;
     setText("");
     if (aiOn) { runChat(t); return; }
     const kind = matchKind(t);
@@ -84,18 +88,18 @@ export function AssistantPanel({ className = "" }: { className?: string }) {
             {m.answer ? <AnswerNotes a={m.answer} /> : null}
           </div>
         ))}
-        {(ask.isPending || chat.isPending) && <div className="self-start rounded-2xl bg-surface2 px-3.5 py-2.5 text-sm text-muted">{s.assistant.thinking}</div>}
+        {busy && <div className="self-start rounded-2xl bg-surface2 px-3.5 py-2.5 text-sm text-muted">{s.assistant.thinking}</div>}
       </div>
       <div className="flex flex-wrap gap-2 px-[18px] pb-3">
         {KINDS.filter((k) => on(NEEDS[k])).map((k) => (
-          <button key={k} type="button" onClick={() => run(k)} className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-brand hover:bg-surface2">{s.assistant.prompts[k]}</button>
+          <button key={k} type="button" aria-disabled={busy} onClick={() => run(k)} className="aria-disabled:opacity-60 rounded-full border border-line px-3 py-2 text-xs font-semibold text-brand hover:bg-surface2">{s.assistant.prompts[k]}</button>
         ))}
       </div>
       <form onSubmit={submit} className="flex gap-2 border-t border-line px-[18px] pb-4 pt-3">
         <label htmlFor="assistant-input" className="sr-only">{s.assistant.inputLabel}</label>
         <input id="assistant-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.assistant.inputPlaceholder}
           className="min-w-0 flex-1 rounded-xl border border-line bg-surface2 px-3.5 py-3 text-sm" />
-        <button type="submit" aria-label={s.assistant.send} className="grid w-11 place-items-center rounded-xl border-0 bg-brand text-onbrand">
+        <button type="submit" aria-disabled={busy} aria-label={s.assistant.send} className="aria-disabled:opacity-60 grid w-11 place-items-center rounded-xl border-0 bg-brand text-onbrand">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="rtl:-scale-x-100"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
         </button>
       </form>

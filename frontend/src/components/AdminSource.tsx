@@ -83,7 +83,7 @@ export function SourceTab() {
           </tr></thead>
           <tbody>{info.data?.tables.map((t) => (
             <tr key={t.table} className="border-b border-line last:border-0">
-              <th scope="row" className="py-2.5 pe-3 text-start font-semibold" dir="ltr">{t.table}</th>
+              <th scope="row" className="py-2.5 pe-3 text-start font-semibold"><bdi dir="ltr">{t.table}</bdi></th>
               <td className="py-2.5 pe-3 tabular-nums">{t.rows}</td>
               <td className="py-2.5 pe-3 tabular-nums">{t.read_up_to ? dateTime(t.read_up_to) : s.noValue}</td>
               <td className="py-2.5 text-muted">{t.mapped ? t.missing_fields.join(", ") || s.noValue : s.source.notMapped}</td>

@@ -43,7 +43,7 @@ export const assistant = {
     order: (d: D, cur: string | null) => {
       const sup = d.suppliers ?? [];
       if (!d.items_below_minimum) return "No items are below their minimum. Nothing to order.";
-      const lines = sup.map((x) => `${x.supplier_name}: ${x.lines} items, about ${money(x.est_total, cur)}`).join("; ");
+      const lines = sup.map((x) => `${x.supplier_name}: ${x.lines} ${x.lines === 1 ? "item" : "items"}${x.est_total == null ? "" : `, about ${money(x.est_total, cur)}`}`).join("; ");
       return `${d.items_below_minimum} items are below their minimum. Draft orders: ${lines}.`;
     },
     sales_today: (d: D, cur: string | null) => d.today?.total === null

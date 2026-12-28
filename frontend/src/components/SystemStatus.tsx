@@ -17,7 +17,7 @@ interface Status {
 }
 
 const TONE: Record<Part["state"], Tone> = { ok: "ok", warning: "warn", failing: "danger", off: "neutral" };
-const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+const gb = (bytes: number) => `\u2066${(bytes / 1024 ** 3).toFixed(1)} GB\u2069`; // kept left to right inside Arabic text
 
 /** Owner: one clear state per part, what it means and what to do. */
 export function SystemStatus() {
@@ -54,7 +54,7 @@ export function SystemStatus() {
             ))}
           </ul>
           <dl className="mt-3 grid gap-x-6 gap-y-1 rounded-xl bg-surface2 p-4 text-sm sm:grid-cols-[auto_1fr]">
-            <dt className="text-muted">{s.system.version}</dt><dd className="font-semibold" dir="ltr"><bdi>{data.version}</bdi></dd>
+            <dt className="text-muted">{s.system.version}</dt><dd className="font-semibold"><bdi dir="ltr">{data.version}</bdi></dd>
             <dt className="text-muted">{s.system.plan}</dt><dd className="font-semibold">{data.plan ? s.system.plans[data.plan] ?? data.plan : s.system.planNone}</dd>
             {data.ai_allowance.questions || data.ai_allowance.tokens || data.ai_allowance.monthly_tokens ? (
               <><dt className="text-muted">{s.system.allowance}</dt><dd>{s.system.allowanceText(data.ai_allowance.questions, data.ai_allowance.tokens, data.ai_allowance.monthly_tokens)}</dd></>

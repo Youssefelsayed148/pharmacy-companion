@@ -42,7 +42,7 @@ export const assistant: Strings["assistant"] = {
     order: (d, cur) => {
       const sup = d.suppliers ?? [];
       if (!d.items_below_minimum) return "لا توجد أصناف تحت الحد الأدنى. لا شيء يلزم طلبه.";
-      const lines = sup.map((x) => `${x.supplier_name}: ${items(x.lines)}، حوالي ${money(x.est_total, cur)}`).join("؛ ");
+      const lines = sup.map((x) => `${x.supplier_name}: ${items(x.lines)}${x.est_total == null ? "" : `، حوالي ${money(x.est_total, cur)}`}`).join("؛ ");
       return `${items(d.items_below_minimum)} تحت الحد الأدنى. الطلبيات المقترحة: ${lines}.`;
     },
     sales_today: (d, cur) => d.today?.total === null

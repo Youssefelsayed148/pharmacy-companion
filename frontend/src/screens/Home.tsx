@@ -29,10 +29,18 @@ export function Home() {
   const { can } = useAuth();
   const money_ = can("pharmacist");
   const on = useOn();
-  const { data: orders } = useOrders(money_ && on("orders"));
-  const { data: dues } = useDues(money_ && on("dues"));
-  const { data: creditData } = useCredit(money_ && on("credit"));
-  const { data: top } = useAlerts({ kind: "expiry", limit: 3 });
+  const ordersQ = useOrders(money_ && on("orders"));
+  const duesQ = useDues(money_ && on("dues"));
+  const creditQ = useCredit(money_ && on("credit"));
+  const topQ = useAlerts({ kind: "expiry", limit: 3 });
+  const { data: orders } = ordersQ;
+  const { data: dues } = duesQ;
+  const { data: creditData } = creditQ;
+  const { data: top } = topQ;
+  // "Nothing needs your attention" may only be said once everything has answered.
+  const parts = [ordersQ, duesQ, creditQ, topQ];
+  const waiting = !summary || parts.some((q) => q.isLoading);
+  const partFailed = parts.some((q) => q.isError);
   const act = useAlertAction();
   const cur = settings?.currency ?? null;
   const hour = new Date().getHours();
@@ -60,8 +68,8 @@ export function Home() {
       const total = (orders ?? []).reduce((a, g) => a + Number(g.est_total), 0);
       list.push({
         key: "order", impact: total,
-        node: (c) => <InsightCard key="order" tag={s.home.tag.order} tone="danger" impact={s.home.orderImpact(money(total, c))}
-          title={s.home.orderTitle(summary.items_below_minimum)} why={s.home.orderWhy((orders ?? []).length)}
+        node: (c) => <InsightCard key="order" tag={s.home.tag.order} tone="danger" impact={orders ? s.home.orderImpact(money(total, c)) : undefined}
+          title={s.home.orderTitle(summary.items_below_minimum)} why={orders ? s.home.orderWhy(orders.length) : ordersQ.isError ? s.error : s.loading}
           actions={[{ label: s.home.orderAction, primary: true, onClick: () => nav("/orders") }]} />,
       });
     }
@@ -96,7 +104,7 @@ export function Home() {
         actions={[{ label: s.home.creditAction, primary: true, onClick: () => nav("/credit") }]} />,
     });
     return list.sort((a, b) => b.impact - a.impact);
-  }, [summary, orders, dues, creditData, nav, money_]);
+  }, [summary, orders, ordersQ.isError, dues, creditData, nav, money_]);
 
   const batchCards = (top ?? []).map((a) => {
     const p = a.payload as { days_left: number; quantity: number; likely_unsold_units: number; batch_no: string | null; item_name?: string };
@@ -136,18 +144,18 @@ export function Home() {
     <div className="mx-auto flex max-w-[1500px] flex-col gap-6">
       <div>
         <h1 className="text-[30px] font-extrabold tracking-tight">{greet}</h1>
-        <p className="mt-1.5 text-[15px] text-muted">{openCount ? s.home.headline(openCount) : s.home.headlineEmpty}</p>
+        <p className="mt-1.5 text-[15px] text-muted">{waiting ? s.loading : openCount ? s.home.headline(openCount) : partFailed ? s.error : s.home.headlineEmpty}</p>
       </div>
 
       <section aria-label="KPIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {on("sales") ? <KpiCard label={s.home.kpiSales} value={hidden ? s.home.salesHidden : money(sales?.today.total, cur)} tone={salesTone} onClick={() => nav(hidden ? "/closing" : "/report")}
-          delta={hidden ? s.home.salesHiddenDelta : change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.flatMap((d) => (d.total === null ? [] : [Number(d.total)]))} sparkLabel={s.home.spark(s.home.kpiSales)} /> : null}
+          delta={!sales ? undefined : hidden ? s.home.salesHiddenDelta : change === null ? s.home.noLastWeek : s.home.vsLastWeek(pct(change))} series={series.flatMap((d) => (d.total === null ? [] : [Number(d.total)]))} sparkLabel={s.home.spark(s.home.kpiSales)} /> : null}
         {on("expiry") ? <KpiCard label={s.home.kpiExpiring} value={money(summary?.expiring_value, cur)} tone="warn" onClick={() => nav("/expiry")}
-          delta={s.home.kpiExpiringDelta(expBatches)} series={hist(kpi?.expiring_value)} sparkLabel={s.home.spark(s.home.kpiExpiring)} /> : null}
+          delta={summary ? s.home.kpiExpiringDelta(expBatches) : undefined} series={hist(kpi?.expiring_value)} sparkLabel={s.home.spark(s.home.kpiExpiring)} /> : null}
         {on("shortage") ? <KpiCard label={s.home.kpiBelowMin} value={summary ? String(summary.items_below_minimum) : s.noValue} tone="danger" onClick={() => nav(money_ ? "/orders" : "/stock")}
-          delta={money_ ? s.home.kpiBelowMinDelta((orders ?? []).length) : s.home.kpiBelowMinCashier} series={hist(kpi?.items_below_minimum)} sparkLabel={s.home.spark(s.home.kpiBelowMin)} /> : null}
+          delta={!money_ ? s.home.kpiBelowMinCashier : orders ? s.home.kpiBelowMinDelta(orders.length) : undefined} series={hist(kpi?.items_below_minimum)} sparkLabel={s.home.spark(s.home.kpiBelowMin)} /> : null}
         {on("dead_stock") ? <KpiCard label={s.home.kpiDead} value={summary?.dead_stock.known === false ? s.report.period.unknown : money(summary?.dead_stock.value, cur)} tone="neutral" onClick={() => nav("/stock?tab=dead")}
-          delta={summary?.dead_stock.known === false ? s.home.kpiDeadUnknown(summary.dead_stock.needed_days) : s.home.kpiDeadDelta(summary?.dead_stock.items ?? 0)} series={hist(kpi?.dead_stock_value)} sparkLabel={s.home.spark(s.home.kpiDead)} /> : null}
+          delta={summary?.dead_stock.known === false ? s.home.kpiDeadUnknown(summary.dead_stock.needed_days) : summary ? s.home.kpiDeadDelta(summary.dead_stock.items) : undefined} series={hist(kpi?.dead_stock_value)} sparkLabel={s.home.spark(s.home.kpiDead)} /> : null}
       </section>
 
       <div className="flex flex-col gap-6 xl:flex-row">
@@ -155,7 +163,7 @@ export function Home() {
           <section aria-labelledby="attention-h" className="flex flex-col gap-3.5">
             <div className="flex items-center gap-2.5">
               <h2 id="attention-h" className="text-xl font-bold">{s.home.attention}</h2>
-              <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{s.home.openCount(openCount)}</span>
+              {waiting ? null : <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{s.home.openCount(openCount)}</span>}
             </div>
             {insights.map((i) => i.node(cur))}
             {batchCards}

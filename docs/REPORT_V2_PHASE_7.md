@@ -33,6 +33,17 @@ Admin > System. Then stop the backend container: within about 20 seconds the pag
 - Migrations: down to an empty database and up on 0001-0014; 0015 down to 0013 and up with rows present.
 - Headless Chrome: System tab in English and Arabic, retention check, offline message, return, no API answer in the cache.
 
+### Browser check of all v2 screens (2026-12-28, separate Docker stack, fake data, headless Chrome)
+- 17 pages and all 8 Admin tabs as owner, in English and Arabic, at 1366 and 390 pixels wide; 6 pages as cashier. No
+  script errors, failed requests, sideways page scrolling or wrong text direction. Dark theme: Home only.
+- Clicked through: approve an order (through the API), add and finish a task, add a customer, open the invoice form,
+  open (API) and close a shift, assistant questions in both languages.
+- Found and fixed: Home said "Nothing needs your attention" and showed zeros while still loading, or when orders could not
+  be loaded; the assistant did not recognize typed Arabic questions; a second quick question made the first answer
+  disappear; a cashier saw "about -" per supplier; names and numbers ran together in Arabic Admin tables.
+- After the fixes: 188 backend tests, the build and the affected screens were checked again. Frontend fixes have no
+  automated tests, because the project has no frontend test setup.
+
 ## Gate
 | Item | Result |
 |---|---|
@@ -49,7 +60,8 @@ Admin > System. Then stop the backend container: within about 20 seconds the pag
 - **Not run:** the CI workflow on GitHub, the scripts on Linux, an update with encrypted backups, a second-copy drive.
 - On Docker Desktop every device has the same address for the backend (seen in the drill). There, 30 wrong passwords from
   one device block sign-in for everybody for 15 minutes. Raise or switch off `LOGIN_MAX_FAILS_PER_ADDRESS` if that is worse.
-- Port 8000 of the backend is open to the local network next to the dashboard's port. It needs a login like the dashboard.
+- Port 8000 of the backend now answers only on the PC itself. Other devices use the dashboard's port, which passes requests on.
+- Browser check: the drafts, retention and free-text AI screens were not clicked through; Safari, Firefox and real phones were not used.
 - Going back after a successful update hides what was entered since; it stays in the kept database. Telegram messages of
   that day can arrive twice.
 - Nobody is called when a part fails: somebody has to open the app.

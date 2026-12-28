@@ -36,7 +36,7 @@ Report: switch between Day, Last 7 days and Month. As a cashier, open a shift an
 ## Evidence (2026-12-28)
 - `bash scripts/test.sh`: 106 backend tests passed, in four parallel groups on throwaway PostgreSQL 16.
 - `npm run build` (type check and build): passed. One warning about a file over 500 kB, as before.
-- **Not opened in a browser yet**: done once for all v2 screens after Phase 7.
+- Opened in a browser after Phase 7, together with all v2 screens: see `REPORT_V2_PHASE_7.md`.
 
 ## Gate
 | Item | Result |

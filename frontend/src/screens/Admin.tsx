@@ -199,7 +199,7 @@ function ActivityTab() {
                   <td className="py-2.5 pe-3 font-semibold">{a.username ?? s.noValue}</td>
                   <td className="py-2.5 pe-3">{label(a.action)}</td>
                   <td className="py-2.5 pe-3">{a.target ?? s.noValue}</td>
-                  <td className="py-2.5 text-[13px] text-muted" dir="ltr">{detailText(a.detail)}</td>
+                  <td className="py-2.5 text-[13px] text-muted"><bdi dir="ltr">{detailText(a.detail)}</bdi></td>
                 </tr>
               ))}
             </tbody>
@@ -263,8 +263,8 @@ function BackupsTab() {
                   <th scope="row" className="whitespace-nowrap py-2.5 pe-3 text-start font-normal tabular-nums">{dateTime(r.started_at)}</th>
                   <td className="py-2.5 pe-3"><StatusChip tone={r.status === "ok" ? "ok" : r.status === "failed" ? "danger" : "neutral"}>{s.admin.runStatus[r.status] ?? r.status}</StatusChip>
                     {r.error ? <div className="mt-1 text-[13px] text-danger">{r.error}</div> : null}</td>
-                  <td className="py-2.5 pe-3 text-[13px]" dir="ltr">{r.file_name ?? s.noValue}</td>
-                  <td className="py-2.5 tabular-nums">{sizeText(r.size_bytes)}</td>
+                  <td className="py-2.5 pe-3 text-[13px]"><bdi dir="ltr">{r.file_name ?? s.noValue}</bdi></td>
+                  <td className="py-2.5 tabular-nums"><bdi dir="ltr">{sizeText(r.size_bytes)}</bdi></td>
                 </tr>
               ))}
             </tbody>

@@ -28,7 +28,7 @@ Admin > Automation: switch on "When stock has expired". The task appears in Task
 ## Evidence (2026-12-28)
 - `bash scripts/test.sh`, after merging Phase 4: 163 backend tests passed, in four groups on throwaway PostgreSQL 16.
 - `npm run build` (type check and build): passed, with the known warning about a file over 500 kB.
-- **Not opened in a browser yet.**
+- Opened in a browser after Phase 7: see `REPORT_V2_PHASE_7.md`. Drafts and free-text AI answers were not.
 
 ## Gate
 | Item | Result |
