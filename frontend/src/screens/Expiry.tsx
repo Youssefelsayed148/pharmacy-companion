@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SegmentedTabs } from "../components/SegmentedTabs";
 import { StatusChip, type Tone } from "../components/StatusChip";
 import { money, shortDate } from "../lib/format";
-import { tomorrowIso, useAlertAction, useAlerts, useSettings, useSummary } from "../lib/queries";
+import { tomorrowIso, useAlertAction, useAlerts, useAssignees, useSettings, useSummary } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import { OUTCOMES, type Alert, type Outcome, type Verdict } from "../lib/types";
 import { useAuth } from "../lib/auth";
@@ -19,6 +19,36 @@ interface ExpiryPayload {
 
 function daysTone(days: number): Tone {
   return days <= 0 ? "danger" : days <= 30 ? "warn" : "neutral";
+}
+
+/** Who looks after this batch. Saves as soon as a person is chosen. */
+function AssignSelect({ alert, name }: { alert: Alert; name: string }) {
+  const toast = useToast();
+  const act = useAlertAction();
+  const { data: people } = useAssignees(true);
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [alert.assignee]);
+  const id = `assignee-${alert.id}`;
+  const value = picked ?? alert.assignee ?? "";
+  const list = people ?? [];
+  const assign = (username: string) => {
+    setPicked(username);
+    act.mutate({ id: alert.id, action: "assigned", assignee: username }, {
+      onSuccess: () => toast(s.expiry.assignedToast(list.find((p) => p.username === username)?.name ?? username)),
+      onError: () => { setPicked(null); toast(s.expiry.saveFailed); },
+    });
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <label htmlFor={id} className="text-[13px] font-semibold"><span aria-hidden="true">{s.expiry.assignLabel}</span><span className="sr-only">{s.expiry.assignFor(name)}</span></label>
+      <select id={id} value={value} disabled={!people || act.isPending} onChange={(e) => assign(e.target.value)} className="min-h-11 min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-sm disabled:opacity-60">
+        <option value="" disabled>{s.expiry.assignNobody}</option>
+        {/* Someone who has since left the list stays visible. */}
+        {value && !list.some((p) => p.username === value) ? <option value={value} disabled>{value}</option> : null}
+        {list.map((p) => <option key={p.username} value={p.username}>{p.name}</option>)}
+      </select>
+    </div>
+  );
 }
 
 function Row({ alert, currency }: { alert: Alert; currency: string | null }) {
@@ -66,6 +96,7 @@ function Row({ alert, currency }: { alert: Alert; currency: string | null }) {
           <button type="button" disabled={act.isPending} aria-label={s.expiry.snoozeLabel(name)} className={btn}
             onClick={() => act.mutate({ id: alert.id, action: "postponed", snoozed_until: tomorrowIso() }, { onSuccess: () => toast(s.expiry.snoozedToast) })}>{s.expiry.snooze}</button>
           <button type="button" aria-expanded={closing} aria-label={s.expiry.doneLabel(name)} className={btn} onClick={() => setClosing(!closing)}>{s.expiry.done}</button>
+          <div className="ms-auto"><AssignSelect alert={alert} name={name} /></div>
           </> : null}
         </div>
         {closing ? (
@@ -92,12 +123,16 @@ export function Expiry() {
   const tab = (TABS as readonly string[]).includes(raw) ? raw : "30";
   const { data: summary } = useSummary();
   const { data: settings } = useSettings();
-  const alerts = useAlerts({ kind: "expiry", horizon: Number(tab), limit: 200 });
+  const { user, can } = useAuth();
+  const mine = can("pharmacist") && params.get("mine") === "1";
+  // The server has no filter by person, so ask for the most it gives before filtering here.
+  const alerts = useAlerts({ kind: "expiry", horizon: Number(tab), limit: mine ? 500 : 200 });
   const currency = settings?.currency ?? null;
   const byDate = params.get("sort") === "date";
-  const rows = [...(alerts.data ?? [])];
+  const rows = (alerts.data ?? []).filter((a) => !mine || a.assignee === user?.username);
   if (byDate) rows.sort((a, b) => String(a.payload.expiry_date).localeCompare(String(b.payload.expiry_date)));
   const setSort = (v: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (v === "date") n.set("sort", v); else n.delete("sort"); return n; });
+  const setMine = (v: boolean) => setParams((prev) => { const n = new URLSearchParams(prev); if (v) n.set("mine", "1"); else n.delete("mine"); return n; });
   const setTab = (v: string) => setParams((prev) => { const n = new URLSearchParams(prev); n.set("tab", v); return n; });
 
   return (
@@ -121,13 +156,15 @@ export function Expiry() {
           <>
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
               <p className="max-w-2xl text-[13px] text-muted">{tab === "0" ? s.expiry.suggestedExpired : `${s.expiry.suggested} ${s.expiry.assumption}`}</p>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {can("pharmacist") ? <label className="me-3 flex min-h-11 items-center gap-2 text-[13px] font-semibold"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} className="size-4 accent-brand" />{s.expiry.mineLabel}</label> : null}
                 <label htmlFor="expiry-sort" className="text-[13px] font-semibold">{s.expiry.sortLabel}</label>
                 <select id="expiry-sort" value={byDate ? "date" : "value"} onChange={(e) => setSort(e.target.value)} className="min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
                   <option value="value">{s.expiry.sortValue}</option><option value="date">{s.expiry.sortDate}</option>
                 </select>
               </div>
             </div>
+            {rows.length === 0 ? <p role="status" className="rounded-[18px] border border-line bg-surface p-5 text-sm text-muted shadow-card">{s.expiry.mineEmpty}</p> : null}
             <ul aria-label={s.expiry.listLabel(s.expiry.tabs[tab])} className="flex flex-col gap-3.5">
               {rows.map((a) => <Row key={a.id} alert={a} currency={currency} />)}
             </ul>

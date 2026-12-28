@@ -12,9 +12,9 @@ from datetime import date, datetime
 
 from fastapi import HTTPException
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.api.alerts import summary
+from app.api.alerts import _alert_dict, summary
 from app.api.assistant import _money, _top
 from app.api.credit import customers as credit_customers
 from app.api.dues import suppliers as dues_suppliers
@@ -26,7 +26,7 @@ from app.api.tasks import TaskIn
 from app.auth import RANK, CurrentUser
 from app.db import get_session_factory
 from app.features import enabled_alert_kinds, states
-from app.models import Alert, AssistantDraft
+from app.models import Alert, AssistantDraft, SaleLine
 from app.reports.period import build_period, is_behind, last_read
 
 log = logging.getLogger(__name__)
@@ -43,6 +43,9 @@ def _get_sales(args: dict, user: CurrentUser) -> dict:
         if day == date.today():
             ov = build_overview(s)
             return {k: ov[k] for k in ("today", "same_day_last_week", "change_pct")}
+        oldest, read_until = s.scalar(select(func.min(SaleLine.sold_at))), last_read(s)
+        if oldest is None or read_until is None or not oldest.date() <= day <= read_until.date():
+            return {"date": day.isoformat(), "total": None, "lines": None, "invoices": None}  # not read: unknown, not 0
         total, lines, invoices = day_stats(s, day)
         return {"date": day.isoformat(), "total": str(total), "lines": lines, "invoices": invoices}
 
@@ -67,7 +70,10 @@ def _get_shortages(_: dict, user: CurrentUser) -> dict:
 
 def _get_dead_stock(_: dict, user: CurrentUser) -> dict:
     sm = summary()
-    return {"items": sm["dead_stock"]["items"], "value": sm["dead_stock"]["value"],
+    dead = sm["dead_stock"]
+    if not dead["known"]:  # an empty list would read as "no dead stock"
+        return {"items": None, "value": None, "why_unknown": f"needs {dead['needed_days']} days of sales history"}
+    return {"items": dead["items"], "value": dead["value"],
             "top": [{"item_name": name, "value_at_risk": _money(a.value_at_risk), "last_sold_at": a.payload.get("last_sold_at")}
                     for a, name in _top("dead_stock", 5)]}
 
@@ -76,7 +82,7 @@ def _find_item(args: dict, user: CurrentUser) -> dict:
     q = str(args.get("query", "")).strip()
     if len(q) < 2:
         raise ValueError("query must be at least 2 characters")
-    matches = [item_detail(i["item_source_id"]) for i in search(q)["items"][:3]]
+    matches = [item_detail(i["item_source_id"], user.role) for i in search(q)["items"][:3]]
     if not states()["sales"]["enabled"]:
         matches = [{k: v for k, v in m.items() if k not in ("units_30d", "sales_14d")} for m in matches]
     return {"matches": matches}
@@ -116,7 +122,7 @@ def _explain_risk(args: dict, user: CurrentUser) -> dict:
         raise ValueError("query must be at least 2 characters")
     out = []
     for found in search(q)["items"][:2]:
-        item = item_detail(found["item_source_id"])
+        item = item_detail(found["item_source_id"], user.role)
         with get_session_factory()() as s:
             alerts = list(s.scalars(select(Alert).where(
                 Alert.item_source_id == item["item_source_id"], Alert.status != "resolved",
@@ -124,7 +130,7 @@ def _explain_risk(args: dict, user: CurrentUser) -> dict:
         out.append({"item_name": item["name"], "stock": item["stock"], "min_qty": item["min_qty"],
                     "daily_rate": item["daily_rate"], "days_of_cover": item["days_of_cover"], "batches": item["batches"],
                     "open_risks": [{"kind": a.kind, "status": a.status, "value_at_risk": _money(a.value_at_risk),
-                                    "numbers_behind_it": a.payload} for a in alerts]})
+                                    "numbers_behind_it": _alert_dict(a, user.role)["payload"]} for a in alerts]})
     return {"matches": out, "how": "The batch that expires first is assumed to be sold first. A batch is at risk when the "
                                    "average daily sales cannot sell it before it expires."}
 
@@ -202,7 +208,7 @@ TOOLS = {t.name: t for t in (
     Tool("get_expiring", _get_expiring, "Expiring and expired stock: value at risk and likely-unsold value per horizon "
          "(0 = already expired, 30, 60, 90 days), plus the biggest batches.", ("expiry",), "cashier"),
     Tool("get_shortages", _get_shortages, "Items to reorder: below their minimum, or about to run out before a delivery "
-         "could arrive. Suggested quantities, grouped by supplier.", ("shortage",), "pharmacist"),
+         "could arrive. Suggested quantities, grouped by supplier.", ("orders",), "pharmacist"),
     Tool("get_running_out", _get_running_out, "Which items are out of stock or run out soonest, and in how many days.",
          ("shortage",), "cashier"),
     Tool("get_dead_stock", _get_dead_stock, "Stock that has not sold for a long time: count, value, biggest items.",

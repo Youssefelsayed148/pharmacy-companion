@@ -78,6 +78,7 @@ function Result({ shift, currency, onNew }: { shift: Shift; currency: string | n
         <Difference shift={shift} currency={currency} />
       </div>
       <p className="mt-1.5 text-sm text-muted">{d === 0 ? s.closing.whyBalanced : d > 0 ? s.closing.whyOver : s.closing.whyShort}</p>
+      {shift.sales_may_be_incomplete ? <p className="mt-3 flex max-w-xl flex-wrap items-center gap-2 text-sm"><StatusChip tone="warn">{s.closing.incompleteChip}</StatusChip><span>{s.closing.incompleteWhy}</span></p> : null}
       <dl className="mt-4 grid max-w-xl grid-cols-2 gap-x-6 gap-y-2 text-[15px]">
         {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="text-end font-bold tabular-nums">{v}</dd></div>)}
       </dl>
@@ -130,13 +131,14 @@ export function Closing() {
                     <td className="py-2.5 pe-3 text-end tabular-nums">{money(h.sales_total, currency)}</td>
                     <td className="py-2.5 pe-3 text-end tabular-nums">{money(h.expected_cash, currency)}</td>
                     <td className="py-2.5 pe-3 text-end tabular-nums">{money(h.counted_cash, currency)}</td>
-                    <td className="py-2.5 text-end"><Difference shift={h} currency={currency} /></td>
+                    <td className="py-2.5"><div className="flex flex-wrap justify-end gap-1.5">{h.sales_may_be_incomplete ? <StatusChip tone="warn">{s.closing.incompleteChip}</StatusChip> : null}<Difference shift={h} currency={currency} /></div></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        {history?.some((h) => h.sales_may_be_incomplete) ? <p className="mt-3 text-[13px] text-muted">{s.closing.incompleteChip}: {s.closing.incompleteWhy}</p> : null}
       </Card>}
     </div>
   );

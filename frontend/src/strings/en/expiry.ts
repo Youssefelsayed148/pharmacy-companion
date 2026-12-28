@@ -28,6 +28,12 @@ export const expiry = {
   outcomeSave: "Save",
   outcomes: { returned: "Returned to supplier", moved: "Moved forward on the shelf", discounted: "Discounted", written_off: "Written off", ordered: "Ordered", not_needed: "Nothing needed", other: "Something else" } as Record<string, string>,
   saveFailed: "Could not save. Try again.",
+  assignLabel: "Assigned to",
+  assignNobody: "Nobody",
+  assignFor: (name: string) => `Assigned to: ${name}`,
+  assignedToast: (who: string) => `Assigned to ${who}.`,
+  mineLabel: "Assigned to me",
+  mineEmpty: "Nothing in this tab is assigned to you.",
   explainLabel: "Why",
   explain: (v: { units: number; windowDays: number; rate: string; daysLeft: number; soldBefore: number; quantity: number }) =>
     `Sold ${v.units} units in the last ${v.windowDays} days (${v.rate}/day); ${v.daysLeft} days left x rate = about ${v.soldBefore} units sold before expiry; ${v.quantity} in stock.`,

@@ -43,7 +43,7 @@ def due(now: datetime, report_hour: int, sends: dict[str, bool]) -> list[tuple[s
         late = (today - end).days
         if sends[key] and late <= CATCH_UP_DAYS and (late > 1 or now.hour >= report_hour):
             out.append((key, end))
-    if sends["alerts"] and settings.sync_open_hour <= now.hour < settings.sync_close_hour:
+    if sends["alerts"] and settings.is_open(now):
         out += [(key, today) for key in ALERTS]
     return out
 
@@ -76,7 +76,7 @@ def _parts(session_factory, key: str, day: date) -> list[Callable[[], None]]:
             data = build_period(s, "week" if key == "weekly" else "month", day)
             cur = f" {data['currency']}" if data["currency"] else ""
             caption = (f"{name or '[Pharmacy name]'} - {key} report {data['from']} to {data['to']}\n"
-                       f"Net sales: {data['sales']['net']}{cur}"
+                       f"Net sales: {'unknown' if data['sales']['net'] is None else data['sales']['net'] + cur}"
                        + ("\nThe data for this period is not complete." if data["incomplete"] else ""))
             pdf = render_period_pdf(data, name)
             return [lambda: telegram.send_document(pdf, f"{key}-{day}.pdf", caption)]

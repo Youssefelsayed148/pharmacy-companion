@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
@@ -50,6 +51,13 @@ class Settings(BaseSettings):
     sync_batch_size: int = 500
     sync_reconcile_hour: int = 2
     reconcile_days: int = 7
+
+    def is_open(self, moment: datetime) -> bool:
+        return self.sync_open_hour <= moment.hour < self.sync_close_hour
+
+    def late_after_seconds(self, moment: datetime) -> int:
+        """How old the last good sync may be. Outside opening hours the source is read less often."""
+        return self.sync_late_seconds if self.is_open(moment) else max(self.sync_late_seconds, 2 * self.sync_night_seconds)
 
 
 settings = Settings()

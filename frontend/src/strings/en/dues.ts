@@ -1,6 +1,7 @@
 export const dues = {
   title: "Supplier dues",
   subtitle: "What the pharmacy owes each supplier, and what is already late. Payments go to the earliest due invoice first.",
+  typedIn: "Invoices and payments are recorded here. What you owe is not read from the pharmacy system.",
   totalDue: "Total due",
   totalOverdue: "Overdue",
   listTitle: "Suppliers",

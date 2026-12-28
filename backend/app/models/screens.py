@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +37,7 @@ class OrderDraft(Base):
     request_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # a repeated request finds this order
     purchases_seen: Mapped[int | None] = mapped_column(Integer)  # newest purchase_line id at approval
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cancelled or closed
+    purchases_end: Mapped[int | None] = mapped_column(Integer)  # newest purchase_line id when it ended
 
 
 class OrderEvent(Base):
@@ -84,6 +85,7 @@ class AssistantRun(Base):
     """Every free-text assistant question: what was asked, which read-only queries ran, what came back."""
 
     __tablename__ = "assistant_run"
+    __table_args__ = (Index("ix_assistant_run_user_day", "username", "asked_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

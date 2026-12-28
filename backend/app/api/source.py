@@ -1,4 +1,6 @@
 """Source connection health, capabilities and sync history (owner only). Nothing here writes to the source."""
+from datetime import datetime
+
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
@@ -10,6 +12,7 @@ from app.mapping import MappingError, load_mapping
 from app.models import MODELS, SyncCursor, SyncRun
 
 router = APIRouter(dependencies=[Owner])
+CLOCK_LIMIT_MINUTES = 5
 
 
 @router.get("/source")
@@ -39,16 +42,20 @@ def _fields(table: str) -> list[str]:
 
 @router.post("/source/check")
 def check() -> dict:
-    """Connect now: mapped columns present, and the login unable to write. Error text never holds the URL."""
+    """Connect now: mapped columns present, the login unable to write, and both clocks
+    showing the same local time (a wrong PHARMACY_TZ moves sales to another day or shift). Error text never holds the URL."""
     adapter = None
     try:
         mapping, _ = load_mapping(settings.mapping_path)
         adapter = get_adapter(settings.legacy_db_url, settings.legacy_timeout_ms)
         missing = adapter.describe(mapping)
         writable = [] if missing else adapter.write_privileges(mapping)
-        return {"ok": not missing and not writable, "error": None, "missing": missing, "writable": writable}
+        off = round((adapter.clock() - datetime.now()).total_seconds() / 60)
+        return {"ok": not missing and not writable and abs(off) < CLOCK_LIMIT_MINUTES, "error": None,
+                "missing": missing, "writable": writable, "clock_off_minutes": off}
     except Exception as exc:
-        return {"ok": False, "error": type(exc).__name__, "missing": [], "writable": []}
+        return {"ok": False, "error": type(exc).__name__, "missing": [], "writable": [],
+                "clock_off_minutes": None}
     finally:
         if adapter is not None:
             adapter.close()

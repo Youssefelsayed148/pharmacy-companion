@@ -8,7 +8,7 @@ import { s } from "../strings";
 
 interface Msg { id: number; from: "you" | "bot"; text: string; basedOn?: string; plain?: boolean }
 const KINDS: AssistantKind[] = ["expiring", "order", "sales_today", "dead_stock"];
-const NEEDS: Record<AssistantKind, FeatureName> = { expiring: "expiry", order: "shortage", sales_today: "sales", dead_stock: "dead_stock" };
+const NEEDS: Record<AssistantKind, FeatureName> = { expiring: "expiry", order: "orders", sales_today: "sales", dead_stock: "dead_stock" };
 
 /** Keyword match to one of the four fixed questions. No language model is called. */
 function matchKind(text: string): AssistantKind | null {

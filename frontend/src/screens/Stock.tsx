@@ -33,6 +33,7 @@ function Chips({ row }: { row: StockRow }) {
   return (
     <>
       <StatusChip tone={HEALTH_TONE[row.health]}>{s.stock.health[row.health]}</StatusChip>
+      {row.expired_qty > 0 ? <StatusChip tone="danger">{s.expiredNotCounted(row.expired_qty)}</StatusChip> : null}
       {row.has_expiry_alert ? <StatusChip tone="warn">{s.stock.chipExpiring}</StatusChip> : null}
       {row.is_dead ? <StatusChip tone="neutral">{s.stock.chipDead}</StatusChip> : null}
       {row.is_overstocked ? <StatusChip tone="neutral">{s.stock.chipOver}</StatusChip> : null}

@@ -1,8 +1,8 @@
 import { Bar, BarChart as RBarChart, ResponsiveContainer, XAxis } from "recharts";
 
-export interface BarDatum { key: string; axis: string; value: number; highlight?: boolean; text: string }
+export interface BarDatum { key: string; axis: string; value: number | null; highlight?: boolean; text: string }
 
-/** Bar chart. A hidden table repeats the numbers for screen readers. */
+/** Bar chart. A null value is unknown and gets no bar. A hidden table repeats the numbers for screen readers. */
 export function BarChart({ data, caption, height = 140, columnLabel, valueLabel }: {
   data: BarDatum[]; caption: string; height?: number; columnLabel: string; valueLabel: string;
 }) {
@@ -16,9 +16,15 @@ export function BarChart({ data, caption, height = 140, columnLabel, valueLabel 
             <XAxis dataKey="axis" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10, fill: "var(--muted)" }} />
             <Bar
               dataKey="value" isAnimationActive={!reduce} animationDuration={600}
-              shape={(p: { x?: number; y?: number; width?: number; height?: number; payload?: BarDatum }) => (
-                <rect x={p.x} y={p.y} width={p.width} height={Math.max(p.height ?? 0, 2)} rx={4} className={p.payload?.highlight ? "bar-today" : "bar"} />
-              )}
+              shape={(p: { x?: number; y?: number; width?: number; height?: number; payload?: BarDatum }) => {
+                if (!p.payload || p.payload.value === null) return <g />;
+                const y = p.y ?? 0, h = p.height ?? 0; // a day with more returns than sales has a negative height
+                return (
+                  <rect x={p.x} y={Math.min(y, y + h)} width={p.width} height={Math.max(Math.abs(h), 2)} rx={4} className={p.payload.highlight ? "bar-today" : "bar"}>
+                    <title>{`${p.payload.key}: ${p.payload.text}`}</title>
+                  </rect>
+                );
+              }}
             />
           </RBarChart>
         </ResponsiveContainer>

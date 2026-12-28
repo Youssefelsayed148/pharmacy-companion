@@ -15,7 +15,7 @@ from app.auth import CurrentUser, create_user
 from app.config import settings
 from app.main import app
 from app.models import (Alert, AssistantDraft, AssistantRun, Batch, CreditEntry, Customer, Item, OrderDraft, PurchaseLine,
-                        SaleLine, StockLevel, Supplier, SyncRun, Task)
+                        SaleLine, Shift, StockLevel, Supplier, SyncRun, Task)
 from app.rules.engine import run_rules
 from fakes import FakeServer, message
 from test_security import PW, client_for
@@ -125,6 +125,31 @@ def test_new_tools_return_the_backend_figures(companion):
     assert run_tool("get_period_summary", {"period": "decade"}, PHARMACIST)[1] is True
     assert data("get_overstock")["items"] == 0 and data("get_orders_on_the_way") == {"orders": 0, "late": 0, "list": []}
     assert set(data("get_purchase_budget")) >= {"budget", "bought", "on_order", "left"}
+
+
+def test_what_was_not_read_is_unknown_and_never_zero(companion):
+    seed(companion)
+    with companion() as s:
+        now = datetime.now(timezone.utc)
+        s.add(SyncRun(kind="delta", status="ok", started_at=now, finished_at=now))
+        s.commit()
+    for days in (-30, 3):  # before the first known sale, and in the future
+        result = json.loads(run_tool("get_sales", {"date": (TODAY + timedelta(days=days)).isoformat()}, PHARMACIST)[0])
+        assert result["pharmacy_data"]["total"] is None and "total" in result["_meta"]["unknown"]
+    dead = json.loads(run_tool("get_dead_stock", {}, PHARMACIST)[0])  # one day of sales history says nothing about 90 days
+    assert dead["pharmacy_data"]["items"] is None and "items" in dead["_meta"]["unknown"]
+
+
+def test_a_cashier_gets_no_order_costs_and_no_sales_of_an_open_shift(companion):
+    seed(companion)
+    with companion() as s:
+        s.add(Shift(opened_at=datetime.now(timezone.utc), opened_by="cash1", opening_float=Decimal("0"), status="open"))
+        s.commit()
+    data = lambda name, user: json.loads(run_tool(name, {"query": "alp"}, user)[0])["pharmacy_data"]["matches"][0]
+    risk = lambda user: next(r for r in data("explain_item_risk", user)["open_risks"] if r["kind"] == "shortage")["numbers_behind_it"]
+    assert "est_unit_cost" in risk(PHARMACIST) and "est_unit_cost" not in risk(CASHIER)
+    assert data("find_item", PHARMACIST)["sales_14d"][-1]["units"] == 1
+    assert data("find_item", CASHIER)["sales_14d"][-1]["units"] is None
 
 
 def test_a_long_result_is_cut_to_valid_json_and_says_so(companion):

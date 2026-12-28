@@ -11,7 +11,7 @@ interface SourceInfo {
   source_key: string; mapping: { name: string; hash: string } | null; mapping_error: string | null;
   tables: { table: string; mapped: boolean; missing_fields: string[]; rows: number; read_up_to: string | null }[];
 }
-interface Check { ok: boolean; error: string | null; missing: string[]; writable: string[] }
+interface Check { ok: boolean; error: string | null; missing: string[]; writable: string[]; clock_off_minutes: number | null }
 interface Run { id: number; kind: string; status: string; started_at: string; error: string | null; detail: unknown }
 
 const th = "py-2 pe-3 text-start font-semibold";
@@ -69,6 +69,7 @@ export function SourceTab() {
           {c.error ? <p>{s.source.connectError(c.error)}</p> : null}
           {c.missing.length ? <p>{s.source.missing(c.missing.join(", "))}</p> : null}
           {c.writable.length ? <p>{s.source.writable(c.writable.join(", "))}</p> : null}
+          {c.clock_off_minutes && Math.abs(c.clock_off_minutes) >= 5 ? <p>{s.source.clock(c.clock_off_minutes)}</p> : null}
         </div>
       ) : null}
       {info.isError ? <div className="mt-3"><ErrorBox message={s.error} onRetry={() => info.refetch()} retryLabel={s.retry} /></div> : null}

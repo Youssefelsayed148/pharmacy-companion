@@ -72,15 +72,24 @@ def build_overview(session: Session, today: date | None = None) -> dict:
     }
 
 
+def hidden_from(session: Session, role: str) -> date | None:
+    """First day whose sales are kept from this user: a cashier must not see the sales of an open shift. Together
+    with the opening float they would give away the cash the blind count is meant to check."""
+    if role != "cashier" or not enabled("closing", session):
+        return None
+    opened = session.scalar(select(Shift.opened_at).where(Shift.status == "open"))
+    return opened.date() if opened else None
+
+
 def overview_for(session: Session, role: str) -> dict:
-    """The overview, without today's figures for a cashier while a shift is open: together with the opening
-    float they would give away the cash the blind count is meant to check."""
     out = build_overview(session)
-    if role == "cashier" and enabled("closing", session) and session.scalar(
-            select(Shift.id).where(Shift.status == "open")) is not None:
+    hidden = hidden_from(session, role)
+    if hidden is not None:
         out["today"] = {"date": out["today"]["date"], "total": None, "lines": None, "invoices": None}
         out["change_pct"] = out["target_pct"] = None
-        out["series"][-1]["total"] = None
+        for point in out["series"]:  # a shift can run past midnight
+            if point["date"] >= hidden.isoformat():
+                point["total"] = None
         out["hidden"] = "open_shift"
     return out
 

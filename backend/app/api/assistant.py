@@ -14,7 +14,7 @@ from app.features import refuse
 from app.models import Alert, Item
 
 router = APIRouter()
-QUESTION_MODULE = {"expiring": "expiry", "order": "shortage", "sales_today": "sales", "dead_stock": "dead_stock"}
+QUESTION_MODULE = {"expiring": "expiry", "order": "orders", "sales_today": "sales", "dead_stock": "dead_stock"}
 
 
 def _top(kind: str, n: int = 3) -> list[tuple[Alert, str]]:

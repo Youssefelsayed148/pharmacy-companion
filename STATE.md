@@ -13,6 +13,8 @@ branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without
 - [x] Phase 2, inventory: see `docs/REPORT_V2_PHASE_2.md`. 70 tests pass. Forecast quality: **built, not validated**.
   SPEC section 7 wording is proposed in the report and waits for approval.
 - [x] Phase 3, procurement: see `docs/REPORT_V2_PHASE_3.md`. 80 tests pass. Time saved: **blocked** (needs staff).
+- [x] Phase 4, finance: see `docs/REPORT_V2_PHASE_4.md`. 106 tests pass. All 18 findings of an independent review of
+  phases 1-4 are fixed. `.env` now needs `PHARMACY_TZ`. Comparison with native reports: **blocked** (needs a pharmacy).
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -84,7 +86,7 @@ branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without
 - The build warns about a chunk over 500 kB.
 
 ## Known limits (Phase 4)
-- Shift times assume the backend and database share a timezone.
+- Shift times need `PHARMACY_TZ` to be the pharmacy's zone; the connection check compares both clocks.
 - Non-cash total is typed by the cashier at close; once the real legacy payment data is known it can be read from sync.
 - Voids are owner-only and keep the row.
 - The 91+ day ageing bucket is covered by a unit-level check only, not in the browser. A backend restart in the middle of a shift was not tested.

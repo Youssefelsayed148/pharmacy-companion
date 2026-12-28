@@ -30,7 +30,7 @@ def switch(sf, templates=(), sends=()):
 
 def seed_expired(sf):
     with sf() as s:
-        s.add(Item(source_id="A", name="Alpha", min_qty=5))
+        s.add(Item(source_id="A", name="Alpha"))
         s.add(StockLevel(source_id="A", item_source_id="A", quantity=10))
         s.add(Batch(source_id="b1", item_source_id="A", batch_no="LOT1", expiry_date=TODAY - timedelta(days=3), quantity=10, unit_cost=Decimal("2")))
         s.commit()

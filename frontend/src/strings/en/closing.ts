@@ -40,5 +40,7 @@ export const closing = {
   historyEmpty: "No shift has been closed yet.",
   cols: { closed: "Closed", by: "By", sales: "Sales", expected: "Expected", counted: "Counted", diff: "Difference" },
   historyCaption: "Closed shifts, newest first",
+  incompleteChip: "Sales may be incomplete",
+  incompleteWhy: "The latest sales had not been read when the shift was closed, so the expected cash and the difference may be wrong.",
   unknownPerson: "-",
 };

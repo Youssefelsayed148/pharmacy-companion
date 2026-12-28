@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "./api";
 import type {
-  OrderBudget, OrderRecord, SupplierRule, ActivityRow, Alert, AlertHistoryRow, AlertSummary, AppUserRow, AssistantAnswer, AssistantKind, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, CreditCustomerDetail, CreditOverview, DailyReport, DuesOverview, DuesSupplierDetail, ForecastCheck, ItemDetail, ItemRule, KpiHistory, NotificationStatus, OrderGroup, Outcome, QualityReport, SalesOverview, SearchResults, Settings, Shift, StockList, SyncStatus, UnbilledPurchase,
+  OrderBudget, OrderRecord, SupplierRule, ActivityRow, Alert, AlertHistoryRow, AlertSummary, AppUserRow, Assignee, AssistantAnswer, AssistantKind, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, CreditCustomerDetail, CreditOverview, DailyReport, DuesOverview, DuesSupplierDetail, ForecastCheck, ItemDetail, ItemRule, KpiHistory, NotificationStatus, OrderGroup, Outcome, PeriodReport, QualityReport, ReportPeriod, SalesOverview, SearchResults, Settings, Shift, StockList, SyncStatus, UnbilledPurchase,
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
@@ -30,18 +30,24 @@ export const useSearch = (q: string) =>
 export const useDailyReport = (date: string) =>
   useQuery({ queryKey: ["report", date], queryFn: () => api<DailyReport>(`/reports/daily?date=${date}`) });
 
+export const usePeriodReport = (period: ReportPeriod, date: string) =>
+  useQuery({ queryKey: ["period-report", period, date], queryFn: () => api<PeriodReport>(`/reports/period?period=${period}&date=${date}`) });
+
 export function useAsk() {
   return useMutation({ mutationFn: (q: AssistantKind) => api<AssistantAnswer>(`/assistant/ask?q=${q}`) });
 }
 
-/** Snooze or mark an alert done. Refreshes everything that shows alerts. */
+export const useAssignees = (enabled: boolean) =>
+  useQuery({ queryKey: ["assignees"], queryFn: () => api<Assignee[]>("/alerts/assignees"), enabled, staleTime: 60_000 });
+
+/** Snooze, assign or mark an alert done. Refreshes everything that shows alerts. */
 export function useAlertAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id: number; action: "done" | "postponed"; snoozed_until?: string; outcome?: Outcome }) =>
-      post(`/alerts/${v.id}/actions`, { action: v.action, snoozed_until: v.snoozed_until ?? null, outcome: v.outcome ?? null }),
+    mutationFn: (v: { id: number; action: "done" | "postponed" | "assigned"; snoozed_until?: string; outcome?: Outcome; assignee?: string }) =>
+      post(`/alerts/${v.id}/actions`, { action: v.action, snoozed_until: v.snoozed_until ?? null, outcome: v.outcome ?? null, assignee: v.assignee ?? null }),
     onSuccess: () => {
-      for (const key of ["alerts", "summary", "orders", "stock", "item", "kpi"]) qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ["alerts", "alert-history", "summary", "orders", "stock", "item", "kpi"]) qc.invalidateQueries({ queryKey: [key] });
     },
   });
 }
@@ -92,12 +98,12 @@ export const useSupplierDues = (id: string | null) =>
   useQuery({ queryKey: ["supplier-dues", id], queryFn: () => api<DuesSupplierDetail>(`/dues/suppliers/${encodeURIComponent(id!)}`), enabled: !!id });
 export const useUnbilled = () => useQuery({ queryKey: ["unbilled"], queryFn: () => api<UnbilledPurchase[]>("/dues/purchases") });
 
-/** POST that refreshes every Phase 4 query afterwards. */
+/** POST that refreshes every Phase 4 query afterwards. Sales too: opening or closing a shift hides or shows today for a cashier. */
 export function useFinancePost<B, R = unknown>(path: string | ((b: B) => string)) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: B) => post<R>(typeof path === "function" ? path(body) : path, body),
-    onSuccess: () => { for (const key of ["shift", "shifts", "credit", "customer", "dues", "supplier-dues", "unbilled"]) qc.invalidateQueries({ queryKey: [key] }); },
+    onSuccess: () => { for (const key of ["shift", "shifts", "credit", "customer", "dues", "supplier-dues", "unbilled", "sales", "period-report"]) qc.invalidateQueries({ queryKey: [key] }); },
   });
 }
 
