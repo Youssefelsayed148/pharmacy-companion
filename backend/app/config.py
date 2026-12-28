@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings
 
@@ -28,6 +29,14 @@ class Settings(BaseSettings):
     auth_required: bool = True
     cookie_secure: bool = False  # set true when served over https (tunnel)
     session_hours: int = 12
+    # Failed logins allowed per client address in 15 minutes, over all usernames; 0 = no limit.
+    login_max_fails_per_address: int = 30
+    trusted_proxy: str = ""  # host name of our own nginx; only then is its X-Real-IP header believed
+    # Plan of this installation, set by hand: core | professional. Empty = everything on. See docs/RUNBOOK.md.
+    product_plan: Literal["", "core", "professional"] = ""
+    # AI allowance per person per day: the owner's own limits cannot go above these; 0 = no ceiling.
+    ai_max_daily_questions: int = 0
+    ai_max_daily_tokens: int = 0
     # Backups of the companion database. The count and hour are placeholders for the owner to set.
     backups_dir: str = str(Path(__file__).resolve().parents[2] / "backups")
     backup_keep_count: int = 14

@@ -26,6 +26,9 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "ai_assistant": ((), ()),
     "telegram": ((), ("reports",)),
 }
+# Proposed packaging (plan, section 8), not yet agreed: what the "core" plan includes. A module that is not listed
+# here, also a future one, needs "professional".
+CORE_PLAN = {"expiry", "shortage", "orders", "dead_stock", "sales", "reports", "assistant"}
 DEFAULT_OFF = {"price_comparison"}  # on only after someone checked that costs are per the same unit
 ALERT_KINDS = {"expiry": "expiry", "shortage": "shortage", "stockout_risk": "shortage",
                "dead_stock": "dead_stock", "overstock": "overstock"}  # alert kind -> module
@@ -41,7 +44,9 @@ def source_capabilities() -> set[str]:
 
 
 def deployment_disabled() -> set[str]:
-    return {x.strip() for x in settings.features_disabled.split(",") if x.strip()}
+    """Blocked for this installation: by the installer, or not part of its plan. Hides and refuses, deletes nothing."""
+    blocked = {x.strip() for x in settings.features_disabled.split(",") if x.strip()}
+    return blocked | (set(MODULES) - CORE_PLAN if settings.product_plan == "core" else set())
 
 
 def states(session: Session | None = None) -> dict[str, dict]:

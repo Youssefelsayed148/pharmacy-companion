@@ -22,6 +22,10 @@ def read_settings(session: Session) -> dict:
     out |= {k: DEFAULTS[k] for k in PLANNING}
     for row in session.scalars(select(Setting).where(Setting.key.in_(KEYS))):
         out[row.key] = row.value
+    for key, ceiling in (("assistant_daily_questions", env.ai_max_daily_questions),
+                         ("assistant_daily_tokens", env.ai_max_daily_tokens)):
+        if ceiling:  # the installation's allowance wins; the owner's 0 means "no limit of my own"
+            out[key] = min(out[key] or ceiling, ceiling)
     return out
 
 

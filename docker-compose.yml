@@ -38,7 +38,15 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       # Read-only login. The backend never receives the fake database's admin login.
       LEGACY_DB_URL: ${LEGACY_DB_URL}
-      MAPPING_PATH: /app/mappings/fake_legacy.yaml
+      MAPPING_PATH: ${MAPPING_PATH:-/app/mappings/fake_legacy.yaml}
+      # Installer switches: the owner cannot override them.
+      FEATURES_DISABLED: ${FEATURES_DISABLED:-}
+      PRODUCT_PLAN: ${PRODUCT_PLAN:-}
+      AI_MAX_DAILY_QUESTIONS: ${AI_MAX_DAILY_QUESTIONS:-0}
+      AI_MAX_DAILY_TOKENS: ${AI_MAX_DAILY_TOKENS:-0}
+      # Only the frontend container may tell the backend a visitor's address.
+      TRUSTED_PROXY: frontend
+      LOGIN_MAX_FAILS_PER_ADDRESS: ${LOGIN_MAX_FAILS_PER_ADDRESS:-30}
       REPORTS_DIR: /app/reports
       SYNC_ENABLED: ${SYNC_ENABLED:-true}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
