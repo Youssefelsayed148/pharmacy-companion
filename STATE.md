@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-17 (Claude Code: local Docker run, `daily.py` stand-in, one-command start; stopped before the push to GitHub, see Blockers)
 
+## v2 expansion (plan `docs/Pharmacy_Companion_Extended_Master_Implementation_Plan_v1.1.md`)
+Its phase numbers are separate from the original phases below. Approved 2026-12-28: build phases 0-5 and 7 on
+branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without asking.
+
+- [x] Phase 0, stabilize: see `docs/REPORT_V2_PHASE_0.md`. 52 tests and the Docker check pass on fake data.
+  Real ERP connection: **blocked** (needs permission, engine, read-only login).
+
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
 - Live database reading with fast polling every 15 to 30 seconds. A change feed is a later upgrade, only if needed.
