@@ -15,6 +15,7 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "shortage": (("item.min_qty",), ()),
     "orders": ((), ("shortage",)),
     "dead_stock": (("batch", "sale_line"), ()),
+    "overstock": (("batch", "sale_line"), ()),
     "sales": (("sale_line",), ()),
     "reports": ((), ("sales",)),
     "closing": (("sale_line",), ()),
@@ -24,7 +25,8 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "ai_assistant": ((), ()),
     "telegram": ((), ("reports",)),
 }
-ALERT_KINDS = {"expiry": "expiry", "shortage": "shortage", "dead_stock": "dead_stock"}  # alert kind -> module
+ALERT_KINDS = {"expiry": "expiry", "shortage": "shortage", "stockout_risk": "shortage",
+               "dead_stock": "dead_stock", "overstock": "overstock"}  # alert kind -> module
 
 
 def source_capabilities() -> set[str]:

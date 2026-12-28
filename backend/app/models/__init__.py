@@ -13,4 +13,5 @@ from app.models.alert import Alert, AlertAction, Setting  # noqa: F401
 from app.models.screens import AssistantRun, KpiSnapshot, NotificationLog, OrderDraft, ReportRun  # noqa: F401
 from app.models.finance import (  # noqa: F401
     CreditEntry, Customer, Shift, SupplierInvoice, SupplierPayment)
+from app.models.inventory import ItemRule  # noqa: F401
 from app.models.security import ActivityLog, AppSession, AppUser, BackupRun  # noqa: F401

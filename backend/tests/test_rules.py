@@ -64,7 +64,7 @@ def test_expiry_value_windows_and_likely_unsold(companion):
         "expiry:b1": (30, "100.00", "60.00", "likely_unsold"),
         "expiry:b2": (60, "30.00", "0.00", "sells_in_time"),
         "expiry:b3": (90, "20.00", "0.00", "sells_in_time"),
-        "expiry:b5": (0, "6.00", "6.00", "likely_unsold"),
+        "expiry:b5": (0, "6.00", "6.00", "expired"),
         "expiry:b7": (30, "10.00", "7.00", "likely_unsold"),
         "expiry:b8": (30, "5.00", "0.00", "sells_in_time"),
     }
@@ -80,6 +80,7 @@ def test_reorder_quantity_and_estimated_cost(companion):
         add_item(s, "D", min_qty=10); add_item(s, "E", min_qty=1)
         for sid, stock in (("A", 4), ("B", 5), ("C", 10), ("D", 11), ("E", 0)):
             s.add(StockLevel(source_id=sid, item_source_id=sid, quantity=stock))
+        add_sale(s, 9, "D", 1, at(40))   # makes the sales history longer than the 30-day window
         add_sale(s, 1, "A", 60, at(10))  # rate 2/day
         add_sale(s, 2, "B", 3, at(10))   # rate 0.1/day
         add_sale(s, 6, "E", 3, at(10))   # rate 0.1/day

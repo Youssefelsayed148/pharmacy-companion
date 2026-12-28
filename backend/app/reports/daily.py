@@ -24,7 +24,8 @@ from app.api.sales import change_pct, day_stats
 from app.models import Alert, Item, ReportRun
 
 log = logging.getLogger(__name__)
-KIND_LABEL = {"expiry": "Expiring", "shortage": "Below minimum", "dead_stock": "Dead stock"}
+KIND_LABEL = {"expiry": "Expiring", "shortage": "Below minimum", "dead_stock": "Dead stock",
+              "stockout_risk": "Will run out", "overstock": "Overstock"}
 ATTENTION_LIMIT = 5
 
 

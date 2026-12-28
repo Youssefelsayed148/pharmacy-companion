@@ -12,12 +12,16 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.models import Alert, AlertAction, KpiSnapshot
 from app.rules.dead_stock import dead_stock_candidates
+from app.rules.overstock import overstock_candidates
 from app.rules.expiry import expiry_candidates
-from app.rules.shortage import shortage_candidates
+from app.rules.shortage import shortage_candidates, stockout_candidates
 
+OUTCOMES = ("returned", "moved", "discounted", "written_off", "ordered", "not_needed", "other")
 RULES = {
     "expiry": expiry_candidates,
     "shortage": shortage_candidates,
+    "stockout_risk": stockout_candidates,
+    "overstock": overstock_candidates,
     "dead_stock": dead_stock_candidates,
 }
 
@@ -73,12 +77,17 @@ def _snapshot_kpis(s, day: date, now: datetime) -> None:
 def apply_action(
     session, alert_id: int, action: str, snoozed_until: datetime | None = None,
     assignee: str | None = None, note: str | None = None, actor: str | None = None,
+    outcome: str | None = None,
 ) -> AlertAction:
     if action not in ("done", "postponed", "assigned"):
         raise ValueError("action must be done, postponed or assigned")
+    if outcome is not None and (action != "done" or outcome not in OUTCOMES):
+        raise ValueError("outcome goes with done and must be one of: " + ", ".join(OUTCOMES))
     alert = session.get(Alert, alert_id)
     if alert is None:
         raise LookupError("alert not found")
+    if outcome == "discounted" and alert.horizon == 0:
+        raise ValueError("expired stock must not be sold")
     if action == "postponed":
         if snoozed_until is None:
             raise ValueError("postponed needs snoozed_until")
@@ -88,7 +97,7 @@ def apply_action(
     elif not assignee:
         raise ValueError("assigned needs assignee")
     row = AlertAction(alert_id=alert_id, action=action, snoozed_until=snoozed_until,
-                      assignee=assignee, note=note, actor=actor)
+                      assignee=assignee, note=note, actor=actor, outcome=outcome)
     session.add(row)
     session.commit()
     return row

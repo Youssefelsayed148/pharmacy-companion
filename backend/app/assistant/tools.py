@@ -24,7 +24,7 @@ TOOL_DEFS = [
     {"name": "get_expiring", "description": "Expiring and expired stock: value at risk and likely-unsold value per horizon "
      "(0 = already expired, 30, 60, 90 days), plus the biggest batches.",
      "input_schema": {"type": "object", "properties": {}}},
-    {"name": "get_shortages", "description": "Items below their minimum with the suggested reorder quantity, grouped by supplier.",
+    {"name": "get_shortages", "description": "Items to reorder: below their minimum, or about to run out before a delivery could arrive. Suggested quantities, grouped by supplier.",
      "input_schema": {"type": "object", "properties": {}}},
     {"name": "get_dead_stock", "description": "Stock that has not sold for a long time: count, value, biggest items.",
      "input_schema": {"type": "object", "properties": {}}},

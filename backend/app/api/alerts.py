@@ -1,5 +1,5 @@
 from fastapi import Depends
-from app.auth import Cashier, CurrentUser, log_activity, require
+from app.auth import Cashier, CurrentUser, Pharmacist, log_activity, require
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 
 from app.db import get_session_factory
 from app.features import enabled_alert_kinds
-from app.models import Alert
+from app.models import Alert, AlertAction
 from app.rules.engine import apply_action
 
 router = APIRouter()
@@ -67,14 +67,18 @@ def summary() -> dict:
         unsold, _ = total("expiry", Alert.likely_unsold_value)
         _, shortages = total("shortage", Alert.id)
         dead_value, dead_count = total("dead_stock", Alert.value_at_risk)
+        over_value, over_count = total("overstock", Alert.value_at_risk)
+        _, stockouts = total("stockout_risk", Alert.id)
         unknown_cost = s.scalar(_visible(select(func.count()).where(
-            Alert.kind.in_(["expiry", "dead_stock"]), Alert.value_at_risk.is_(None))))
+            Alert.kind.in_(["expiry", "dead_stock", "overstock"]), Alert.value_at_risk.is_(None))))
         return {
             "alerts_with_unknown_cost": unknown_cost,
             "expiring_by_horizon": by_horizon,
             "expiring_likely_unsold_value": unsold,
             "items_below_minimum": shortages,
+            "stockout_risk": stockouts,
             "dead_stock": {"items": dead_count, "value": dead_value},
+            "overstock": {"items": over_count, "value": over_value},
         }
 
 
@@ -82,6 +86,7 @@ class ActionIn(BaseModel):
     action: str
     snoozed_until: datetime | None = None
     assignee: str | None = None
+    outcome: str | None = None
     note: str | None = None
     actor: str | None = None
 
@@ -98,5 +103,17 @@ def post_action(alert_id: int, body: ActionIn, user: CurrentUser = Depends(requi
             raise HTTPException(404, str(exc))
         except ValueError as exc:
             raise HTTPException(422, str(exc))
-        log_activity(user, "alert_action", str(alert_id), {"action": body.action})
+        log_activity(user, "alert_action", str(alert_id), {"action": body.action, **({"outcome": body.outcome} if body.outcome else {})})
         return {"id": row.id, "alert_id": alert_id, "action": row.action}
+
+
+@router.get("/alerts/{alert_id}/actions", dependencies=[Pharmacist])
+def alert_history(alert_id: int) -> list[dict]:
+    """What staff did with this alert, newest first."""
+    with get_session_factory()() as s:
+        alert = s.get(Alert, alert_id)
+        if alert is None or alert.kind not in enabled_alert_kinds(s):
+            raise HTTPException(404, "alert not found")
+        rows = s.scalars(select(AlertAction).where(AlertAction.alert_id == alert_id).order_by(AlertAction.id.desc()))
+        return [{"action": r.action, "outcome": r.outcome, "note": r.note, "assignee": r.assignee, "actor": r.actor,
+                 "snoozed_until": r.snoozed_until, "created_at": r.created_at} for r in rows]

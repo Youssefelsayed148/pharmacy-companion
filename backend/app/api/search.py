@@ -1,6 +1,6 @@
 from app.auth import Cashier
 from fastapi import APIRouter
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.db import get_session_factory
 from app.features import states
@@ -23,7 +23,7 @@ def search(q: str = "") -> dict:
     pattern = _like(q)
     with get_session_factory()() as s:
         items = [{"item_source_id": i.source_id, "name": i.name} for i in s.scalars(
-            select(Item).where(Item.name.ilike(pattern, escape="\\")).order_by(Item.name).limit(LIMIT))]
+            select(Item).where(or_(Item.name.ilike(pattern, escape="\\"), Item.barcode == q)).order_by(Item.name).limit(LIMIT))]
         batches = [{"batch_source_id": b.source_id, "batch_no": b.batch_no,
                     "item_source_id": b.item_source_id, "item_name": name}
                    for b, name in s.execute(

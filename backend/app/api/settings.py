@@ -18,6 +18,12 @@ class SettingsIn(BaseModel):
     # Per user per day; 0 = no cap. null puts the default back.
     assistant_daily_questions: int | None = Field(default=None, ge=0, le=10000)
     assistant_daily_tokens: int | None = Field(default=None, ge=0, le=50_000_000)
+    # Planning values, in days. null puts the placeholder default back.
+    rate_window_days: int | None = Field(default=None, ge=7, le=365)
+    lead_time_days: int | None = Field(default=None, ge=0, le=365)
+    cover_days: int | None = Field(default=None, ge=1, le=365)
+    dead_stock_days: int | None = Field(default=None, ge=7, le=1095)
+    overstock_days: int | None = Field(default=None, ge=14, le=1095)
 
 
 @router.get("/settings", dependencies=[Cashier])
@@ -41,4 +47,8 @@ def put_settings(body: SettingsIn, user: CurrentUser = Depends(require("owner"))
     with get_session_factory()() as s:
         appsettings.write_settings(s, updates)
         log_activity(user, "settings_changed", None, {"fields": sorted(updates)})
-        return appsettings.read_settings(s)
+        result = appsettings.read_settings(s)
+    if set(updates) & set(appsettings.PLANNING):
+        from app.sync.service import run_rules
+        run_rules()
+    return result

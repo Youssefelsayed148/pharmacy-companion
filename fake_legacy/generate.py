@@ -68,7 +68,7 @@ def generate(admin_url, ro_password, seed=42, today=None, n_items=300, n_supplie
         name = f"{NAMES[(code - 1) % len(NAMES)]} {PACKS[((code - 1) // len(NAMES)) % len(PACKS)]}"
         price = round(rnd.uniform(2, 150), 2)
         cost = round(price * rnd.uniform(0.6, 0.8), 2)
-        items.append((code, name, rnd.randint(1, n_suppliers), rnd.randint(5, 30), price, MASTER_LASTMOD))
+        items.append((code, name, rnd.randint(1, n_suppliers), rnd.randint(5, 30), price, f"290{code:010d}", MASTER_LASTMOD))
         total_qty = 0
         for _ in range(rnd.randint(1, 3)):
             batch_id += 1
@@ -102,7 +102,7 @@ def generate(admin_url, ro_password, seed=42, today=None, n_items=300, n_supplie
         conn.execute(SCHEMA.read_text())
         with conn.cursor() as cur:
             cur.executemany('INSERT INTO "tbl_Suppliers" VALUES (%s,%s,%s)', suppliers)
-            cur.executemany('INSERT INTO "tbl_Items" VALUES (%s,%s,%s,%s,%s,%s)', items)
+            cur.executemany('INSERT INTO "tbl_Items" VALUES (%s,%s,%s,%s,%s,%s,%s)', items)
             cur.executemany('INSERT INTO "tbl_Batches" VALUES (%s,%s,%s,%s,%s,%s,%s)', batches)
             cur.executemany('INSERT INTO "tbl_Stock" VALUES (%s,%s,%s)', stock)
             cur.executemany('INSERT INTO "tbl_SalesLines" VALUES (%s,%s,%s,%s,%s,%s,%s,%s)', sales)

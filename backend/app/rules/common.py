@@ -15,6 +15,7 @@ DEFAULTS = {
     "dead_stock_days": 90,
     "lead_time_days": 3,
     "cover_days": 14,
+    "overstock_days": 120,
 }
 
 

@@ -35,7 +35,7 @@ def _poll() -> None:
         counts = service.run_delta()
         _state["failures"] = 0
         if any(counts.get(t) for t in ("item", "stock_level", "sale_line", "purchase_line")):
-            _run_rules(["shortage"])
+            _run_rules(["shortage", "stockout_risk"])
     except Exception:
         _state["failures"] += 1
         log.exception("delta sync failed (recorded in sync_run)")
@@ -92,7 +92,7 @@ def start_scheduler() -> BackgroundScheduler:
     sched = BackgroundScheduler()
     sched.add_job(_poll, "interval", seconds=settings.sync_poll_seconds,
                   max_instances=1, coalesce=True, id="poll")
-    sched.add_job(_run_rules, "interval", hours=1, kwargs={"kinds": ["expiry", "dead_stock"]},
+    sched.add_job(_run_rules, "interval", hours=1, kwargs={"kinds": ["expiry", "dead_stock", "overstock"]},
                   max_instances=1, coalesce=True, id="rules_hourly")
     sched.add_job(_nightly, "cron", hour=settings.sync_reconcile_hour, minute=0,
                   max_instances=1, coalesce=True, id="reconcile")

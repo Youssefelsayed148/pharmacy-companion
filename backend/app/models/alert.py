@@ -19,7 +19,7 @@ class Alert(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     key: Mapped[str] = mapped_column(String(120), unique=True)
-    kind: Mapped[str] = mapped_column(String(20), index=True)  # expiry | shortage | dead_stock
+    kind: Mapped[str] = mapped_column(String(20), index=True)  # see app.rules.engine.RULES
     horizon: Mapped[int | None] = mapped_column(Integer)  # expiry: 0 (expired), 30, 60, 90
     item_source_id: Mapped[str] = mapped_column(String(64), index=True)
     batch_source_id: Mapped[str | None] = mapped_column(String(64))
@@ -41,6 +41,7 @@ class AlertAction(Base):
     action: Mapped[str] = mapped_column(String(20))  # done | postponed | assigned
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     assignee: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(String(20))  # what staff did, for "done"
     note: Mapped[str | None] = mapped_column(Text)
     actor: Mapped[str | None] = mapped_column(Text)  # free text until roles exist
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

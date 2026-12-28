@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 from app.mapping import DATE_FIELD, STANDARD_FIELDS, Mapping, TableMapping
 
 # Reference columns and identifiers are read as text: legacy keys may be numbers or strings.
-_TEXT_FIELDS = {"invoice_no", "purchase_no"}
+_TEXT_FIELDS = {"invoice_no", "purchase_no", "barcode"}
 
 
 def _as_text(field: str) -> bool:

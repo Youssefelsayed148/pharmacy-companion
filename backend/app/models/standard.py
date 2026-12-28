@@ -41,6 +41,7 @@ class Item(_Synced, Base):
     supplier_source_id: Mapped[str | None] = mapped_column(String(64), index=True)
     min_qty: Mapped[int | None] = mapped_column(Integer)
     sell_price: Mapped[Decimal | None] = mapped_column(Money)
+    barcode: Mapped[str | None] = mapped_column(String(64), index=True)
 
 
 class Batch(_Synced, Base):

@@ -9,8 +9,11 @@ from sqlalchemy import Date, cast, func, select
 from app.api.sales import CENT, money
 from app.db import get_session_factory
 from app.features import enabled_alert_kinds, states
-from app.models import Alert, Batch, Item, SaleLine, StockLevel, Supplier
-from app.rules.common import daily_rate, get_params, likely_unsold, units_sold
+from app.api.inventory import rule_dict
+from app.models import Alert, Batch, Item, ItemRule, SaleLine, StockLevel, Supplier
+from app.rules.common import get_params
+from app.rules.demand import days_of_cover, read_demand, unsold_by_batch
+from app.rules.expiry import verdict
 
 router = APIRouter()
 
@@ -25,7 +28,7 @@ def _health(stock: int | None, min_qty: int | None) -> str:
 
 @router.get("/stock", dependencies=[Cashier])
 def stock_list(
-    tab: Literal["all", "low", "expiring", "dead"] = "all",
+    tab: Literal["all", "low", "expiring", "dead", "over"] = "all",
     q: str = "",
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -33,8 +36,9 @@ def stock_list(
     """Items with stock, health, 30-day sales and money value, for the Stock screen tabs."""
     today = date.today()
     with get_session_factory()() as s:
-        window = get_params(s)["rate_window_days"]
-        sold = units_sold(s, today, window)
+        demand = read_demand(s, today, get_params(s)["rate_window_days"])
+        points = dict(s.execute(select(ItemRule.item_source_id, ItemRule.reorder_point)
+                                .where(ItemRule.reorder_point.is_not(None))).all())
         suppliers = {x.source_id: x.name for x in s.scalars(select(Supplier))}
         stock = {r[0]: int(r[1]) for r in s.execute(
             select(StockLevel.item_source_id, func.sum(StockLevel.quantity)).group_by(StockLevel.item_source_id))}
@@ -45,12 +49,15 @@ def stock_list(
         unknown_cost = set(s.scalars(select(Batch.item_source_id).where(
             Batch.quantity > 0, Batch.unit_cost.is_(None))))
         st = states(s)
-        if (tab == "expiring" and not st["expiry"]["enabled"]) or (tab == "dead" and not st["dead_stock"]["enabled"]):
+        if (tab == "expiring" and not st["expiry"]["enabled"]) or (tab == "dead" and not st["dead_stock"]["enabled"]) or (
+                tab == "over" and not st["overstock"]["enabled"]):
             raise HTTPException(404, "that feature is switched off")
         expiring = set(s.scalars(select(Alert.item_source_id).where(
             Alert.kind == "expiry", Alert.status != "resolved").distinct()))
         dead = set(s.scalars(select(Alert.item_source_id).where(
             Alert.kind == "dead_stock", Alert.status == "open")))
+        over = set(s.scalars(select(Alert.item_source_id).where(
+            Alert.kind == "overstock", Alert.status == "open")))
         query = select(Item)
         if q.strip():
             query = query.where(Item.name.ilike(f"%{q.strip()}%"))
@@ -58,14 +65,17 @@ def stock_list(
         for item in s.scalars(query):
             sid = item.source_id
             qty = stock.get(sid)
+            minimum = points.get(sid, item.min_qty)
             rows.append({
                 "item_source_id": sid, "name": item.name,
                 "supplier_name": suppliers.get(item.supplier_source_id),
-                "stock": qty, "min_qty": item.min_qty, "health": _health(qty, item.min_qty),
-                "units_30d": sold.get(sid, 0) if st["sales"]["enabled"] else None,
+                "stock": qty, "min_qty": minimum, "health": _health(qty, minimum),
+                "days_of_cover": days_of_cover(qty, demand.rate(sid)),
+                "units_30d": demand.units.get(sid, 0) if demand.days and st["sales"]["enabled"] else None,
                 "value": None if sid in unknown_cost or not st["expiry"]["enabled"] else str(money(value.get(sid, 0))),
                 "has_expiry_alert": st["expiry"]["enabled"] and sid in expiring,
                 "is_dead": st["dead_stock"]["enabled"] and sid in dead,
+                "is_overstocked": st["overstock"]["enabled"] and sid in over,
             })
     if tab == "low":
         rows = [r for r in rows if r["health"] in ("out", "low")]
@@ -75,6 +85,8 @@ def stock_list(
             rows = [r for r in rows if r["has_expiry_alert"]]
         elif tab == "dead":
             rows = [r for r in rows if r["is_dead"]]
+        elif tab == "over":
+            rows = [r for r in rows if r["is_overstocked"]]
         rows.sort(key=lambda r: (r["value"] is None, -Decimal(r["value"] or 0), r["name"]))
     return {"total": len(rows), "items": rows[offset: offset + limit]}
 
@@ -91,9 +103,11 @@ def item_detail(item_source_id: str) -> dict:
         total = s.scalar(select(func.sum(StockLevel.quantity)).where(StockLevel.item_source_id == item_source_id))
         stock = None if total is None else int(total)
         st = states(s)
-        window = get_params(s)["rate_window_days"]
-        units = units_sold(s, today, window).get(item_source_id, 0)
-        rate = daily_rate(units, window)
+        demand = read_demand(s, today, get_params(s)["rate_window_days"])
+        units = demand.units.get(item_source_id, 0) if demand.days else None
+        rate = demand.rate(item_source_id)
+        rule = s.get(ItemRule, item_source_id)
+        minimum = rule.reorder_point if rule and rule.reorder_point is not None else item.min_qty
 
         batches = list(s.scalars(select(Batch).where(
             Batch.item_source_id == item_source_id, Batch.quantity > 0).order_by(Batch.expiry_date, Batch.id)))
@@ -113,17 +127,18 @@ def item_detail(item_source_id: str) -> dict:
         sales_14d = [{"date": (first + timedelta(days=i)).isoformat(),
                       "units": int(per_day.get(first + timedelta(days=i), 0))} for i in range(14)]
 
+        unsold_of = unsold_by_batch([(b.source_id, b.quantity, (b.expiry_date - today).days) for b in batches], rate)
         batch_rows = []
         for b in batches:
             days_left = (b.expiry_date - today).days
-            unsold = likely_unsold(b.quantity, rate, days_left)
+            unsold = unsold_of[b.source_id]
             batch_rows.append({
                 "batch_source_id": b.source_id, "batch_no": b.batch_no,
                 "expiry_date": b.expiry_date.isoformat(), "days_left": days_left,
                 "quantity": b.quantity, "unit_cost": None if b.unit_cost is None else str(b.unit_cost),
                 "value_at_risk": None if b.unit_cost is None else str(money(b.quantity * b.unit_cost)),
                 "likely_unsold_units": unsold,
-                "verdict": "sells_in_time" if unsold == 0 else "likely_unsold",
+                "verdict": verdict(days_left, unsold),
             })
         alerts = list(s.scalars(select(Alert).where(
             Alert.item_source_id == item_source_id, Alert.status != "resolved",
@@ -131,14 +146,15 @@ def item_detail(item_source_id: str) -> dict:
         if not st["expiry"]["enabled"]:
             batch_rows = []
         suggested = next((a.payload.get("suggested_qty") for a in alerts
-                          if a.kind == "shortage" and a.status == "open"), None)
+                          if a.kind in ("shortage", "stockout_risk") and a.status == "open"), None)
         return {
             "item_source_id": item_source_id, "name": item.name,
             "supplier_name": supplier.name if supplier else None,
             "sell_price": None if item.sell_price is None else str(item.sell_price),
             "avg_cost": str(avg_cost) if avg_cost is not None else None,
-            "margin_pct": margin, "stock": stock, "min_qty": item.min_qty,
-            "units_30d": units, "daily_rate": str(rate.quantize(Decimal("0.001"))),
+            "margin_pct": margin, "stock": stock, "min_qty": minimum, "source_min_qty": item.min_qty,
+            "rule": rule_dict(rule), "days_of_cover": days_of_cover(stock, rate), "barcode": item.barcode,
+            "units_30d": units, "daily_rate": None if rate is None else str(rate.quantize(Decimal("0.001"))),
             "sales_14d": sales_14d, "batches": batch_rows,
             "alerts": [{"id": a.id, "kind": a.kind, "status": a.status, "horizon": a.horizon,
                         "value_at_risk": str(a.value_at_risk) if a.value_at_risk is not None else None}
