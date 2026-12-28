@@ -15,6 +15,9 @@ branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without
 - [x] Phase 3, procurement: see `docs/REPORT_V2_PHASE_3.md`. 80 tests pass. Time saved: **blocked** (needs staff).
 - [x] Phase 4, finance: see `docs/REPORT_V2_PHASE_4.md`. 106 tests pass. All 18 findings of an independent review of
   phases 1-4 are fixed. `.env` now needs `PHARMACY_TZ`. Comparison with native reports: **blocked** (needs a pharmacy).
+- [x] Phase 5, assistant and automation: see `docs/REPORT_V2_PHASE_5.md`. 163 tests pass, against local fakes only.
+  Real model answers, the 28 evaluation questions and real Telegram delivery: **built, not validated** (needs keys, a
+  budget, the pharmacist's agreement and the owner's approval).
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
