@@ -24,3 +24,6 @@ frontend/tsconfig.tsbuildinfo
 
 # optional second backup copy (host folder mounted by docker compose)
 backup-copy/
+
+# written by scripts/update.*: what the last update replaced
+.update-state

@@ -5,6 +5,8 @@ Optional (Phase 7): BACKUP_AGE_RECIPIENT encrypts each dump with `age` (public k
 kept offline by the owner), and BACKUP_COPY_DIR gets a second copy of every good dump (USB drive or network share)."""
 import logging
 import os
+import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -179,6 +181,86 @@ def restore(dump_file: str, target_url: str, live_url: str | None = None, identi
         raise RuntimeError(proc.stderr.strip()[-500:])
 
 
+# ---- used by scripts/update.sh and scripts/update.ps1 ----
+
+def _admin(url: str):
+    """Connection to the server's maintenance database, for create, rename and drop."""
+    import psycopg
+    u = urlparse(url.replace("postgresql+psycopg://", "postgresql://"))
+    return psycopg.connect(u._replace(path="/postgres").geturl(), autocommit=True)
+
+
+def _sibling(url: str, name: str) -> str:
+    """The same server and login, another database."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", name):
+        raise RuntimeError(f"not a usable database name: {name}")
+    return urlparse(url.replace("postgresql+psycopg://", "postgresql://"))._replace(path=f"/{name}").geturl()
+
+
+def _contents(url: str) -> tuple[str | None, dict[str, int]]:
+    """(schema revision, rows per table)."""
+    import psycopg
+    from psycopg import sql
+    with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://")) as c:
+        tables = [r[0] for r in c.execute("select table_name from information_schema.tables "
+                                          "where table_schema='public' and table_type='BASE TABLE'")]
+        rows = {t: c.execute(sql.SQL("select count(*) from {}").format(sql.Identifier(t))).fetchone()[0] for t in tables}
+        rev = c.execute("select version_num from alembic_version").fetchone() if "alembic_version" in tables else None
+    return (rev[0] if rev else None), rows
+
+
+def restore_new(dump_file: str, name: str, live_url: str | None = None, identity_file: str | None = None) -> None:
+    """Restore into a database made for it. Fails if that database exists; never touches the live one."""
+    from psycopg import sql
+    live = live_url or settings.database_url
+    target = _sibling(live, name)
+    with _admin(live) as c:
+        c.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
+    try:
+        restore(dump_file, target, live_url=live, identity_file=identity_file)
+    except Exception:
+        with _admin(live) as c:  # only the half-filled database made just above
+            c.execute(sql.SQL("drop database {}").format(sql.Identifier(name)))
+        raise
+
+
+def verify(dump_file: str, live_url: str | None = None, identity_file: str | None = None) -> dict:
+    """Prove that a dump can be used: restore it into a throwaway database and compare that with the live one."""
+    from psycopg import sql
+    live = live_url or settings.database_url
+    name = f"verify_{datetime.now().strftime('%Y%m%d%H%M%S')}_{secrets.token_hex(3)}"
+    restore_new(dump_file, name, live, identity_file)
+    try:
+        (rev, rows), (live_rev, live_rows) = _contents(_sibling(live, name)), _contents(live)
+    finally:
+        with _admin(live) as c:
+            c.execute(sql.SQL("drop database {}").format(sql.Identifier(name)))
+    if rev != live_rev or set(rows) != set(live_rows):
+        raise RuntimeError("the backup does not have the same tables as the live database")
+    empty = sorted(t for t in rows if live_rows[t] and not rows[t])
+    if empty:
+        raise RuntimeError(f"these tables are empty in the backup but not in the live database: {', '.join(empty)}")
+    return {"revision": rev, "tables": len(rows), "rows": sum(rows.values())}
+
+
+def swap(new: str, keep_as: str, live_url: str | None = None) -> None:
+    """Put database `new` in the place of the live one. The live one is renamed to `keep_as`, never dropped.
+    The backend must be stopped: PostgreSQL refuses to rename a database that is in use."""
+    from psycopg import sql
+    live = live_url or settings.database_url
+    for name in (new, keep_as):
+        _sibling(live, name)  # checks the name
+    name = unquote(urlparse(live).path.lstrip("/"))
+    rename = lambda a, b: sql.SQL("alter database {} rename to {}").format(sql.Identifier(a), sql.Identifier(b))  # noqa: E731
+    with _admin(live) as c:
+        c.execute(rename(name, keep_as))
+        try:
+            c.execute(rename(new, name))
+        except Exception:
+            c.execute(rename(keep_as, name))
+            raise
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["run"]:
         print(run_backup())
@@ -187,7 +269,23 @@ def main(argv: list[str]) -> int:
         restore(argv[1], argv[2], identity_file=argv[3] if len(argv) == 4 else None)
         print("Restored.")
         return 0
-    print("usage: python -m app.backup run | restore DUMP_FILE EMPTY_DATABASE_URL [AGE_IDENTITY_FILE]")
+    if argv[:1] == ["verify"] and len(argv) in (2, 3):
+        print("Backup verified:", verify(argv[1], identity_file=argv[2] if len(argv) == 3 else None))
+        return 0
+    if argv[:1] == ["restore-new"] and len(argv) in (3, 4):
+        restore_new(argv[1], argv[2], identity_file=argv[3] if len(argv) == 4 else None)
+        print(f"Restored into the new database {argv[2]}.")
+        return 0
+    if argv[:1] == ["swap"] and len(argv) == 3:
+        swap(argv[1], argv[2])
+        print(f"The database {argv[1]} is now live. The one it replaced is kept as {argv[2]}.")
+        return 0
+    if argv == ["revision"]:
+        print(_contents(settings.database_url)[0] or "none")
+        return 0
+    print("usage: python -m app.backup run | restore DUMP_FILE EMPTY_DATABASE_URL [AGE_IDENTITY_FILE]\n"
+          "       verify DUMP_FILE [AGE_IDENTITY_FILE] | restore-new DUMP_FILE NEW_DATABASE [AGE_IDENTITY_FILE]\n"
+          "       swap NEW_DATABASE KEEP_LIVE_AS | revision")
     return 2
 
 
