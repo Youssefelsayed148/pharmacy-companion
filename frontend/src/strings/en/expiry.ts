@@ -5,6 +5,7 @@ export const expiry = {
   tabs: { "0": "Expired", "30": "30 days", "60": "60 days", "90": "90 days" } as Record<string, string>,
   listLabel: (tab: string) => `Batches: ${tab}`,
   suggested: "Return to supplier, discount or move forward: you decide.",
+  suggestedExpired: "Expired stock must not be sold. Take it off the shelf, then return it to the supplier or write it off.",
   itemFallback: (id: string) => `Item #${id}`,
   batch: (no: string | null) => (no ? `Batch ${no}` : "Batch (no number)"),
   expires: (iso: string) => `Expires ${iso}`,

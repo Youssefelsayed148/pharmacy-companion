@@ -92,7 +92,7 @@ export function Expiry() {
           <p className="rounded-[18px] border border-line bg-surface p-5 text-sm text-muted shadow-card">{s.expiry.empty[tab]}</p>
         ) : (
           <>
-            <p className="mb-3 text-[13px] text-muted">{s.expiry.suggested}</p>
+            <p className="mb-3 text-[13px] text-muted">{tab === "0" ? s.expiry.suggestedExpired : s.expiry.suggested}</p>
             <ul aria-label={s.expiry.listLabel(s.expiry.tabs[tab])} className="flex flex-col gap-3.5">
               {(alerts.data ?? []).map((a) => <Row key={a.id} alert={a} currency={currency} />)}
             </ul>

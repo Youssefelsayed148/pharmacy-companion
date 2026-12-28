@@ -8,6 +8,7 @@ export const expiry: Strings["expiry"] = {
   tabs: { "0": "منتهية", "30": "30 يومًا", "60": "60 يومًا", "90": "90 يومًا" },
   listLabel: (tab: string) => `التشغيلات: ${tab}`,
   suggested: "أرجعها للمورد أو خفّض سعرها أو قدّم بيعها: القرار لك.",
+  suggestedExpired: "لا يجوز بيع المخزون المنتهي. أزله من الرف ثم أرجعه للمورد أو أعدمه.",
   itemFallback: (id: string) => `صنف رقم ${id}`,
   batch: (no: string | null) => (no ? `تشغيلة ${no}` : "تشغيلة (بدون رقم)"),
   expires: (iso: string) => `تنتهي ${iso}`,
