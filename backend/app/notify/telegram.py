@@ -1,6 +1,7 @@
 """Telegram delivery (stdlib only). The bot token and chat id come from the environment.
 
 The token is part of the request URL, so it is scrubbed from every error message and log line."""
+import http.client
 import json
 import logging
 import uuid
@@ -18,6 +19,10 @@ TIMEOUT = 15
 
 class TelegramError(Exception):
     pass
+
+
+class TelegramUncertain(TelegramError):
+    """The request left this PC but no clear answer came back: the message may have arrived."""
 
 
 def configured() -> bool:
@@ -42,8 +47,10 @@ def _call(method: str, data: bytes, content_type: str) -> dict:
         except Exception:
             pass
         raise TelegramError(_scrub(f"HTTP {exc.code} {detail}".strip())) from None
-    except (error.URLError, TimeoutError, OSError) as exc:
+    except error.URLError as exc:  # the connection or the upload failed, so Telegram did not get the whole request
         raise TelegramError(_scrub(f"could not reach Telegram: {exc}")) from None
+    except (OSError, http.client.HTTPException, ValueError) as exc:  # while waiting for or reading the answer
+        raise TelegramUncertain(_scrub(f"no clear answer from Telegram: {type(exc).__name__}")) from None
     if not body.get("ok"):
         raise TelegramError(_scrub(f"Telegram refused the request: {body.get('description', 'unknown')}"))
     return body

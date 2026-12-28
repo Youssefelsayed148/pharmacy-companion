@@ -15,3 +15,4 @@ from app.models.finance import (  # noqa: F401
     CreditEntry, Customer, Shift, SupplierInvoice, SupplierPayment)
 from app.models.inventory import ItemRule, SupplierRule  # noqa: F401
 from app.models.security import ActivityLog, AppSession, AppUser, BackupRun  # noqa: F401
+from app.models.automation import AssistantDraft, OutboundMessage, Task  # noqa: F401

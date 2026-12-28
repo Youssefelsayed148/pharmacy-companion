@@ -25,6 +25,7 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "assistant": ((), ()),
     "ai_assistant": ((), ()),
     "telegram": ((), ("reports",)),
+    "tasks": ((), ()),
 }
 DEFAULT_OFF = {"price_comparison"}  # on only after someone checked that costs are per the same unit
 ALERT_KINDS = {"expiry": "expiry", "shortage": "shortage", "stockout_risk": "shortage",
