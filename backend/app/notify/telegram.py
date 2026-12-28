@@ -10,11 +10,10 @@ from urllib import error, request
 from app import appsettings
 from app.config import settings
 from app.models import NotificationLog
-from app.reports.daily import build_daily, render_pdf
+from app.reports.daily import KIND_LABEL, build_daily, render_pdf
 
 log = logging.getLogger(__name__)
 TIMEOUT = 15
-KIND_LABEL = {"expiry": "Expiring", "shortage": "Below minimum", "dead_stock": "Dead stock"}
 
 
 class TelegramError(Exception):

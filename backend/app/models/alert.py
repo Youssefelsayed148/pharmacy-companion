@@ -27,6 +27,7 @@ class Alert(Base):
     likely_unsold_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     payload: Mapped[dict] = mapped_column(JSONB)  # the numbers behind the alert
     status: Mapped[str] = mapped_column(String(20), index=True)
+    assignee: Mapped[str | None] = mapped_column(String(60))  # username
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))

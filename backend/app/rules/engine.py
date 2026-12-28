@@ -96,6 +96,8 @@ def apply_action(
         alert.status = "handled"
     elif not assignee:
         raise ValueError("assigned needs assignee")
+    else:
+        alert.assignee = assignee
     row = AlertAction(alert_id=alert_id, action=action, snoozed_until=snoozed_until,
                       assignee=assignee, note=note, actor=actor, outcome=outcome)
     session.add(row)

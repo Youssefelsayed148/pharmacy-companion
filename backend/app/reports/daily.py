@@ -109,23 +109,27 @@ def render_pdf(data: dict, pharmacy_name: str | None) -> bytes:
 
 
 def generate_daily_pdf(session_factory, day: date, out_dir: Path | None = None) -> bytes:
+    return logged_pdf(session_factory, day, "daily", build_daily, render_pdf, out_dir)
+
+
+def logged_pdf(session_factory, day: date, kind: str, build, render, out_dir: Path | None = None) -> bytes:
     """Build the PDF for `day`, optionally save it under `out_dir`, and log the run in report_run.
     A failure is recorded as `failed` and re-raised, never swallowed."""
     with session_factory() as s:
-        run = ReportRun(report_date=day, status="running", started_at=datetime.now(timezone.utc))
+        run = ReportRun(report_date=day, kind=kind, status="running", started_at=datetime.now(timezone.utc))
         s.add(run)
         s.commit()
         run_id = run.id
     try:
         with session_factory() as s:
-            data = build_daily(s, day)
+            data = build(s, day)
             name = appsettings.read_settings(s)["pharmacy_name"]
-        pdf = render_pdf(data, name)
+        pdf = render(data, name)
         path = None
         if out_dir is not None:
             out_dir = Path(out_dir)
             out_dir.mkdir(parents=True, exist_ok=True)
-            path = out_dir / f"daily-{day.isoformat()}.pdf"
+            path = out_dir / f"{kind}-{day.isoformat()}.pdf"
             path.write_bytes(pdf)
     except Exception as exc:
         with session_factory() as s:
@@ -133,7 +137,7 @@ def generate_daily_pdf(session_factory, day: date, out_dir: Path | None = None) 
             r.status, r.finished_at = "failed", datetime.now(timezone.utc)
             r.error = f"{type(exc).__name__}: {exc}"[:2000]
             s.commit()
-        log.exception("daily report for %s failed", day)
+        log.exception("%s report for %s failed", kind, day)
         raise
     with session_factory() as s:
         r = s.get(ReportRun, run_id)

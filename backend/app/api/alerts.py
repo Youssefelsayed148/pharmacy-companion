@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 
 from app.db import get_session_factory
 from app.features import enabled_alert_kinds
-from app.models import Alert, AlertAction
+from app.models import Alert, AlertAction, AppUser
 from app.rules.engine import apply_action
 
 router = APIRouter()
@@ -24,7 +24,7 @@ def _visible(q):
 def _alert_dict(a: Alert) -> dict:
     return {
         "id": a.id, "kind": a.kind, "horizon": a.horizon, "status": a.status,
-        "item_source_id": a.item_source_id, "batch_source_id": a.batch_source_id,
+        "assignee": a.assignee, "item_source_id": a.item_source_id, "batch_source_id": a.batch_source_id,
         "value_at_risk": a.value_at_risk, "likely_unsold_value": a.likely_unsold_value,
         "snoozed_until": a.snoozed_until, "first_seen": a.first_seen, "payload": a.payload,
     }
@@ -90,6 +90,19 @@ def summary() -> dict:
         }
 
 
+def _assignees(s, user: CurrentUser) -> list[dict]:
+    """People who can act on an alert."""
+    rows = [{"username": u.username, "name": u.display_name or u.username} for u in s.scalars(
+        select(AppUser).where(AppUser.active.is_(True), AppUser.role.in_(["pharmacist", "owner"])).order_by(AppUser.username))]
+    return rows or [{"username": user.username, "name": user.username}]
+
+
+@router.get("/alerts/assignees")
+def assignees(user: CurrentUser = Depends(require("pharmacist"))) -> list[dict]:
+    with get_session_factory()() as s:
+        return _assignees(s, user)
+
+
 class ActionIn(BaseModel):
     action: str
     snoozed_until: datetime | None = None
@@ -105,6 +118,8 @@ def post_action(alert_id: int, body: ActionIn, user: CurrentUser = Depends(requi
         alert = s.get(Alert, alert_id)
         if alert is not None and alert.kind not in enabled_alert_kinds(s):
             raise HTTPException(404, "alert not found")
+        if body.action == "assigned" and body.assignee not in {u["username"] for u in _assignees(s, user)}:
+            raise HTTPException(422, "assignee must be an active pharmacist or owner")
         try:
             row = apply_action(s, alert_id, **{**body.model_dump(), "actor": user.username})
         except LookupError as exc:

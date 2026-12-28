@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.api.alerts import _visible, summary
 from app.api.orders import _groups
-from app.api.sales import build_overview
+from app.api.sales import overview_for
 from app.db import get_session_factory
 from app.features import refuse
 from app.models import Alert, Item
@@ -54,7 +54,7 @@ def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"], user: Curr
         }
     elif q == "sales_today":
         with get_session_factory()() as s:
-            ov = build_overview(s)
+            ov = overview_for(s, user.role)
         data = {k: ov[k] for k in ("today", "same_day_last_week", "change_pct")}
     else:
         sm = summary()

@@ -1,15 +1,15 @@
-from app.auth import Cashier
+from app.auth import CurrentUser, require
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session
 
 from app import appsettings
 from app.db import get_session_factory
-from app.features import require_feature
-from app.models import SaleLine
+from app.features import enabled, require_feature
+from app.models import SaleLine, Shift
 
 router = APIRouter()
 CENT = Decimal("0.01")
@@ -72,8 +72,21 @@ def build_overview(session: Session, today: date | None = None) -> dict:
     }
 
 
-@router.get("/sales/overview", dependencies=[Cashier, require_feature("sales")])
-def sales_overview() -> dict:
+def overview_for(session: Session, role: str) -> dict:
+    """The overview, without today's figures for a cashier while a shift is open: together with the opening
+    float they would give away the cash the blind count is meant to check."""
+    out = build_overview(session)
+    if role == "cashier" and enabled("closing", session) and session.scalar(
+            select(Shift.id).where(Shift.status == "open")) is not None:
+        out["today"] = {"date": out["today"]["date"], "total": None, "lines": None, "invoices": None}
+        out["change_pct"] = out["target_pct"] = None
+        out["series"][-1]["total"] = None
+        out["hidden"] = "open_shift"
+    return out
+
+
+@router.get("/sales/overview", dependencies=[require_feature("sales")])
+def sales_overview(user: CurrentUser = Depends(require("cashier"))) -> dict:
     """Sales today versus the same weekday last week, the last 14 days, and progress to the daily target."""
     with get_session_factory()() as s:
-        return build_overview(s)
+        return overview_for(s, user.role)
