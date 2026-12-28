@@ -56,6 +56,7 @@ export const admin: Strings["admin"] = {
   activityEmpty: "لم يُسجَّل شيء بعد.",
   actions: {
     login: "تسجيل دخول",
+    signed_out_everyone: "تسجيل خروج الجميع", retention_changed: "تغيير مدد السجلات", retention_run: "حذف صفوف قديمة من السجلات",
     login_failed: "محاولة دخول فاشلة",
     logout: "تسجيل خروج",
     password_changed: "غيّر كلمة مروره",

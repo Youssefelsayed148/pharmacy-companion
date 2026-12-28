@@ -12,6 +12,7 @@ import { palette } from "./palette";
 import { report } from "./report";
 import { source } from "./source";
 import { stock } from "./stock";
+import { system } from "./system";
 
-export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin, source };
+export const en = { ...common, assistant, palette, home, expiry, orders, stock, report, closing, credit, dues, auth, admin, source, system };
 export type Strings = typeof en;

@@ -4,7 +4,9 @@ import { useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, Field, ghostBtn, primaryBtn } from "../components/Field";
 import { SegmentedTabs } from "../components/SegmentedTabs";
 import { FeaturesTab, SourceTab } from "../components/AdminSource";
+import { Retention } from "../components/Retention";
 import { StatusChip, type Tone } from "../components/StatusChip";
+import { SignOutEveryone, SystemStatus } from "../components/SystemStatus";
 import { api, ApiError, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
@@ -154,6 +156,7 @@ function UsersTab() {
           </table>
         </div>
       )}
+      <SignOutEveryone />
       <AddUser />
     </Card>
   );
@@ -390,18 +393,18 @@ function PlanningCard() {
 
 export function Admin() {
   const [params, setParams] = useSearchParams();
-  const tab = ["users", "activity", "backups", "settings", "features", "source"].includes(params.get("tab") ?? "") ? params.get("tab")! : "users";
+  const tab = ["users", "activity", "backups", "settings", "features", "source", "system"].includes(params.get("tab") ?? "") ? params.get("tab")! : "users";
   const tabs = [
     { value: "users", label: s.admin.tabs.users }, { value: "activity", label: s.admin.tabs.activity },
     { value: "backups", label: s.admin.tabs.backups }, { value: "settings", label: s.admin.tabs.settings },
-    { value: "features", label: s.admin.tabs.features }, { value: "source", label: s.admin.tabs.source },
+    { value: "features", label: s.admin.tabs.features }, { value: "source", label: s.admin.tabs.source }, { value: "system", label: s.system.tab },
   ];
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
       <h1 className="text-[28px] font-extrabold tracking-tight">{s.admin.title}</h1>
       <SegmentedTabs value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} tabs={tabs} label={s.admin.tabsLabel}>
         {tab === "users" ? <UsersTab /> : tab === "activity" ? <ActivityTab /> : tab === "backups" ? <BackupsTab />
-          : tab === "features" ? <FeaturesTab /> : tab === "source" ? <SourceTab /> : <div className="flex flex-col gap-5"><SettingsTab /><PlanningCard /></div>}
+          : tab === "features" ? <FeaturesTab /> : tab === "source" ? <SourceTab /> : tab === "system" ? <div className="flex flex-col gap-5"><SystemStatus /><Retention /></div> : <div className="flex flex-col gap-5"><SettingsTab /><PlanningCard /></div>}
       </SegmentedTabs>
     </div>
   );

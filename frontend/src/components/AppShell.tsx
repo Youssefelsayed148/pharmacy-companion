@@ -8,6 +8,7 @@ import { useSummary, useSettings } from "../lib/queries";
 import { useTheme } from "../theme/useTheme";
 import { getLang, s, setLang } from "../strings";
 import { SyncPill } from "./SyncPill";
+import { OfflineBanner } from "./OfflineBanner";
 import { SyncBanner } from "./SyncBanner";
 import { BackupBanner } from "./BackupBanner";
 import { UserMenu } from "./UserMenu";
@@ -145,6 +146,7 @@ export function AppShell() {
       <Nav />
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
         <TopBar onSearch={() => setPaletteOpen(true)} />
+        <OfflineBanner />
         <SyncBanner />
         <BackupBanner />
         <main id="main" className="min-w-0 flex-1 p-4 md:p-8">{forbidden ? <NoAccess /> : <Outlet />}</main>

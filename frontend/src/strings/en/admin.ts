@@ -56,6 +56,7 @@ export const admin = {
   activityEmpty: "Nothing recorded yet.",
   actions: {
     login: "Signed in",
+    signed_out_everyone: "Signed out everyone", retention_changed: "Log periods changed", retention_run: "Old log rows removed",
     login_failed: "Failed sign in",
     logout: "Signed out",
     password_changed: "Changed own password",
