@@ -108,3 +108,13 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - `GET /sync/runs?kind=&status=&limit=` (owner): run history with reconciliation differences.
 - Unknown values are `null` (cost, stock, minimum, selling price). `/alerts/summary` adds `alerts_with_unknown_cost`;
   order groups add `lines_without_cost`; stock `health` may be `unknown`.
+
+## v2: inventory planning
+- `PUT /items/{id}/rule` (pharmacist) `{reorder_point, pack_size, min_order_qty}`; null = no rule. `GET /items/{id}` returns
+  `rule`, `source_min_qty`, `days_of_cover`, `barcode`; batch `verdict` is `sells_in_time|likely_unsold|expired|unknown`.
+- `GET /inventory/quality` (pharmacist): source data problems and the sales history used.
+- `GET /inventory/forecast-check` (pharmacist): forecast error next to a naive baseline, or `available:false`.
+- Alert kinds `stockout_risk` and `overstock`. `POST /alerts/{id}/actions` accepts `outcome`
+  (`returned|moved|discounted|written_off|ordered|not_needed|other`); `GET /alerts/{id}/actions` is the history.
+- `/alerts/summary`: `likely_unsold_value` is null when unknown for every batch; `unsold_unknown` counts unknown batches.
+- `/stock?tab=over`. `/settings` adds `rate_window_days`, `lead_time_days`, `cover_days`, `overstock_days`, `dead_stock_days`.
