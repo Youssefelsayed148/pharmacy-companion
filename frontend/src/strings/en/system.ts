@@ -40,7 +40,7 @@ export const system = {
   keepTitle: "How long logs are kept",
   keepIntro: "Empty means: keep everything. Sales, stock, orders, credit, dues, shifts and alerts are never removed here, nor open tasks, waiting drafts and messages that are not settled. Old backups still contain removed rows.",
   logs: {
-    activity: "Activity log", sessions: "Ended sign-ins", sync_runs: "Sync and job runs", notifications: "Telegram messages log",
+    activity: "Activity log", sessions: "Sign-ins (current ones stay)", sync_runs: "Sync and job runs", notifications: "Telegram messages log",
     reports: "Report runs (PDF files stay)", assistant: "Questions to the assistant",
     drafts: "Decided assistant drafts", tasks: "Finished and cancelled tasks", messages: "Scheduled Telegram messages",
   } as Record<string, string>,

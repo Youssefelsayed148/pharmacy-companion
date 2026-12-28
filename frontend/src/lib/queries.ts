@@ -5,7 +5,7 @@ import type {
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
-export const useSyncStatus = () => useQuery({ queryKey: ["sync"], queryFn: () => api<SyncStatus>("/sync/status"), refetchInterval: 15_000 });
+export const useSyncStatus = () => useQuery({ queryKey: ["sync"], queryFn: () => api<SyncStatus>("/sync/status", { signal: AbortSignal.timeout(10_000) }), refetchInterval: 15_000 });
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => api<AlertSummary>("/alerts/summary") });
 export const useSales = () => useQuery({ queryKey: ["sales"], queryFn: () => api<SalesOverview>("/sales/overview") });
 export const useKpiHistory = () => useQuery({ queryKey: ["kpi"], queryFn: () => api<KpiHistory>("/kpi/history") });

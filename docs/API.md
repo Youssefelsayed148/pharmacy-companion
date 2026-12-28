@@ -170,17 +170,21 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 ## v2: operations (Phase 7)
 Owner only, except where noted.
 - Every response has `Cache-Control: no-store`. `GET /health` (no login) -> `{status, version}`.
-- `GET /system/status` -> `{state, checked_at, version, plan, ai_allowance:{questions, tokens}, parts:[{name, state, code, at,
+- `GET /system/status` -> `{state, checked_at, version, plan, ai_allowance:{questions, tokens, monthly_tokens}, parts:[{name, state, code, at,
   error, info}]}`. `state`: `ok|warning|failing|off`. `name`: `source`, `reconciliation`, `jobs`, `backups`, `reports`,
   `notifications`, `disk`. `code`: `ok|never|late|failed|stuck|recovered|copy_failed|low_space|no_space|unreachable|
-  check_failed|sync_off|module_off`. `at` = when it last worked.
+  check_failed|sync_off|module_off|sends_off|unsure`. `unsure`: a message may not have arrived; `info` counts
+  `messages_failed` and `messages_unknown`. `at` = when it last worked.
 - `GET /retention` -> `{logs:[{key, days, min_days, max_days, rows, oldest}], last_run}`. Keys: `activity` (at least 180
-  days, a placeholder), `sessions`, `sync_runs`, `notifications`, `reports`, `assistant`. `days: null` = keep everything.
+  days, a placeholder), `sessions`, `sync_runs`, `notifications`, `reports`, `assistant` (at least 32, for the monthly limit),
+  `drafts`, `tasks`, `messages`. `days: null` = keep everything. Never removed: open tasks, waiting drafts, messages that are
+  pending, sending or unknown, and the row of a message whose day could still be queued again.
 - `POST /retention/preview` `{periods:{key: days|null}}` -> `{would_remove:{key: rows}}`; removes nothing.
 - `PUT /retention` `{periods, confirm}`: 409 without `confirm` when a period is set; 422 below the minimum or for any
   other table. Rows go at night, half an hour after the backup. The newest run of each kind and result is always kept.
 - `POST /users/sign-out-all` -> `{ended}`: ends every session except the caller's.
 - `POST /auth/login`: 429 also after `LOGIN_MAX_FAILS_PER_ADDRESS` failures from one address in 15 minutes.
-- `GET /events` ends when the user is disabled or signed out.
+- `GET /events` ends when the user is disabled or signed out. `POST /assistant/chat` answers 401 or 403 when the user was
+  disabled or got another role while the question was running.
 - `PRODUCT_PLAN=core` shows as reason `deployment` in `GET /features`. `GET /settings` returns the assistant limits after
   the installation's ceiling.

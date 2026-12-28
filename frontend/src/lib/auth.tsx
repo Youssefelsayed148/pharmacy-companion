@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { data, errorUpdateCount } = useQuery({
     queryKey: ME_KEY,
     queryFn: async () => {
-      try { return await api<Me>("/auth/me"); } catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e; }
+      try { return await api<Me>("/auth/me", { signal: AbortSignal.timeout(10_000) }); } catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e; }
     },
     staleTime: Infinity, retry: 1,
     refetchInterval: (q) => (q.state.data === undefined && q.state.errorUpdateCount > 0 ? 5000 : false),

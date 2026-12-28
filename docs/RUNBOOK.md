@@ -55,6 +55,9 @@ Go back after a successful update: `scripts/update.sh rollback` (`update.ps1 -Ro
 everything entered since the update is only in the kept `replaced_DATE` database. Afterwards put the old files back
 in this folder too: the next `docker compose up --build` builds whatever is there.
 
+**Telegram after a restore:** the restored database does not know what was sent after the backup. Reports and alerts of
+that day (weekly and monthly ones up to 3 days back) can arrive a second time.
+
 The script never deletes a volume, a backup or a database. Remove a `replaced_...` database by hand when the owner agrees.
 
 ## Recovery drill (before go-live, then every [number] months)
@@ -78,11 +81,11 @@ itself a proposal: confirm it before selling it.
 |---|---|
 | empty | Everything (default; existing installations do not change) |
 | `core` | Expiry, shortages, orders, dead stock, sales, reports, fixed assistant questions |
-| `professional` | Everything |
+| `professional` | Everything: also overstock, price comparison, closing, credit, dues, tasks, Telegram and the AI assistant |
 
 A module outside the plan is hidden and refused, its data stays and is back when the plan changes. Any other value
 stops the backend with an error. `AI_MAX_DAILY_QUESTIONS` and `AI_MAX_DAILY_TOKENS` are ceilings per person per day
-over the owner's own limits. There is no billing and no license check: this is a setting on the PC.
+over the owner's own limits, `AI_MAX_MONTHLY_TOKENS` one per month for the whole pharmacy. There is no billing and no license check: this is a setting on the PC.
 
 ## Too many failed logins
 5 wrong passwords for a name, or 30 from one address (`LOGIN_MAX_FAILS_PER_ADDRESS`), block it for 15 minutes.
