@@ -54,7 +54,7 @@ docs/              # SPEC.md (STATE.md and AGENTS.md live in the repo root)
 - Animate live updates, and honor `prefers-reduced-motion`.
 - UI text only through the strings file. Use logical CSS properties (`margin-inline`, `padding-inline`) so right-to-left can be added.
 - Desktop first, fluid layout, and a phone layout with a bottom tab bar.
-- The assistant panel answers fixed questions from backend queries. Do not call a language model in version 1.
+- The fixed assistant questions are answered from backend queries and work offline. Free-text questions may call a language model only when AI is switched on (off by default), through fixed read-only tools. Backend code does the arithmetic.
 
 ## Testing
 Test only what is worth testing:
