@@ -3,9 +3,10 @@ from pydantic import BaseModel
 from sqlalchemy import delete
 
 from app.auth import (COOKIE, CurrentUser, authenticate, check_password_rules, create_session, current_user,
-                      destroy_session, hash_password, log_activity, too_many_failures, verify_password)
+                      destroy_session, hash_password, log_activity, too_many_failures, too_many_from, verify_password)
 from app.config import settings
 from app.db import get_session_factory
+from app.http_guard import client_address
 from app.models import AppSession, AppUser
 
 router = APIRouter()
@@ -27,13 +28,14 @@ def _out(u: CurrentUser) -> dict:
 
 
 @router.post("/auth/login")
-def login(body: LoginIn, response: Response) -> dict:
+def login(body: LoginIn, request: Request, response: Response) -> dict:
     name = body.username.strip()
-    if too_many_failures(name):
+    address = client_address(request)
+    if too_many_from(address) or too_many_failures(name):
         raise HTTPException(429, "too many failed attempts; wait 15 minutes or ask the owner")
     user = authenticate(name, body.password)
     if user is None:
-        log_activity(None, "login_failed", username=name[:60])
+        log_activity(None, "login_failed", detail={"address": address}, username=name[:60])
         raise HTTPException(401, "wrong username or password")
     token = create_session(user.id)
     response.set_cookie(COOKIE, token, max_age=settings.session_hours * 3600, httponly=True,

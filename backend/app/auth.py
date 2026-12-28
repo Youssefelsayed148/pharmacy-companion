@@ -74,6 +74,7 @@ def destroy_session(token: str | None) -> None:
 
 
 def current_user(request: Request) -> CurrentUser:
+    """Read from the database on every request, so a disabled user or a changed role takes effect at once."""
     if not settings.auth_required:
         return LOCAL
     token = request.cookies.get(COOKIE)
@@ -120,6 +121,18 @@ def too_many_failures(username: str) -> bool:
             n = s.scalar(select(func.count(ActivityLog.id)).where(
                 ActivityLog.action == "login_failed", ActivityLog.username == username, ActivityLog.at > last_ok))
     return (n or 0) >= MAX_FAILS
+
+
+def too_many_from(address: str) -> bool:
+    """Failed logins from one address over all usernames: stops somebody who tries many names. A good login does not
+    reset it, or an attacker with one valid account could go on for ever."""
+    if not settings.login_max_fails_per_address:
+        return False
+    with get_session_factory()() as s:
+        n = s.scalar(select(func.count(ActivityLog.id)).where(
+            ActivityLog.action == "login_failed", ActivityLog.at > datetime.now(timezone.utc) - FAIL_WINDOW,
+            ActivityLog.detail["address"].astext == address))
+    return n >= settings.login_max_fails_per_address
 
 
 def authenticate(username: str, password: str) -> AppUser | None:

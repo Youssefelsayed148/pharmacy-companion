@@ -1,10 +1,10 @@
 """User management. Owner only."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import CurrentUser, check_password_rules, create_user, hash_password, log_activity, require
+from app.auth import COOKIE, CurrentUser, _digest, check_password_rules, create_user, hash_password, log_activity, require
 from app.db import get_session_factory
 from app.models import AppSession, AppUser
 
@@ -54,6 +54,17 @@ def add_user(body: UserIn, me: CurrentUser = Depends(require("owner"))) -> dict:
         raise HTTPException(409, "that username is taken")
     log_activity(me, "user_created", body.username, {"role": body.role})
     return {"id": uid}
+
+
+@router.post("/users/sign-out-all")
+def sign_out_all(request: Request, me: CurrentUser = Depends(require("owner"))) -> dict:
+    """End every session of every user, except the one that asks."""
+    token = request.cookies.get(COOKIE)
+    with get_session_factory()() as s:
+        ended = s.execute(delete(AppSession).where(AppSession.token_hash != (_digest(token) if token else ""))).rowcount
+        s.commit()
+    log_activity(me, "signed_out_everyone", None, {"sessions": ended})
+    return {"ended": ended}
 
 
 @router.patch("/users/{user_id}")
