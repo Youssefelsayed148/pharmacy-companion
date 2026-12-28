@@ -19,7 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker build -q -t pc-backend-base ./backend >/dev/null
+docker build -q --target base -t pc-backend-base ./backend >/dev/null
 printf 'FROM pc-backend-base\nRUN pip install --no-cache-dir -q pytest httpx2\n' | docker build -q -t "$IMAGE" - >/dev/null
 docker network create "$RUN" >/dev/null
 
