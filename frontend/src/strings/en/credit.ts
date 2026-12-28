@@ -1,6 +1,7 @@
 export const credit = {
   title: "Customer credit",
   subtitle: "Who owes the pharmacy money, and for how long. Payments are applied to the oldest charge first.",
+  typedIn: "These records are typed in here. They are not read from the pharmacy system.",
   totalOwed: "Total owed to the pharmacy",
   ageingTitle: "How old the unpaid amounts are",
   ageingNote: "Counted from the date of each charge.",

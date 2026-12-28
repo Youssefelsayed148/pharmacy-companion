@@ -31,7 +31,7 @@ function History({ id }: { id: number }) {
       {data?.length === 0 ? <p className="mt-1 text-muted">{d.historyEmpty}</p> : (
         <ul className="mt-1 flex flex-col gap-1">
           {data?.map((h) => (
-            <li key={h.created_at}>{dateTime(h.created_at)} · {d.actionNames[h.action] ?? h.action}{h.outcome ? `: ${s.expiry.outcomes[h.outcome] ?? h.outcome}` : ""}{h.actor ? ` · ${h.actor}` : ""}</li>
+            <li key={h.created_at}>{dateTime(h.created_at)} · {d.actionNames[h.action] ?? h.action}{h.assignee ? `: ${h.assignee}` : ""}{h.outcome ? `: ${s.expiry.outcomes[h.outcome] ?? h.outcome}` : ""}{h.actor ? ` · ${h.actor}` : ""}</li>
           ))}
         </ul>
       )}
@@ -82,7 +82,7 @@ export function ItemDrawer() {
           <section aria-labelledby="item-facts">
             <h3 id="item-facts" className="mb-2 text-sm font-bold">{d.facts}</h3>
             <dl className="grid grid-cols-2 gap-2.5">
-              <Fact label={d.stock} value={String(data.stock ?? s.noValue)} />
+              <Fact label={d.stock} value={data.expired_qty > 0 ? s.withExpired(data.stock!, data.expired_qty) : String(data.stock ?? s.noValue)} />
               <Fact label={d.minimum} value={String(data.min_qty ?? s.noValue)} />
               <Fact label={d.sellPrice} value={money(data.sell_price, cur)} />
               <Fact label={d.avgCost} value={money(data.avg_cost, cur)} />
@@ -97,7 +97,7 @@ export function ItemDrawer() {
             <h3 id="item-sales" className="mb-2 text-sm font-bold">{d.salesTitle}</h3>
             <BarChart
               height={110} caption={d.salesTitle} columnLabel={d.salesColumn} valueLabel={d.salesValue}
-              data={series.map((p, i) => ({ key: shortDate(p.date), axis: weekdayInitial(p.date), value: p.units, highlight: i === series.length - 1, text: d.units(p.units) }))}
+              data={series.map((p, i) => ({ key: shortDate(p.date), axis: weekdayInitial(p.date), value: p.units, highlight: i === series.length - 1, text: p.units === null ? s.home.salesHidden : d.units(p.units) }))}
             />
           </section>
 

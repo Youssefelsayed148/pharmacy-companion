@@ -1,7 +1,7 @@
-from app.auth import Cashier
+from app.auth import CurrentUser, require
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from app.config import settings
@@ -11,7 +11,7 @@ from app.models import SyncRun
 router = APIRouter()
 
 
-def _run_info(run: SyncRun | None) -> dict | None:
+def _run_info(run: SyncRun | None, role: str) -> dict | None:
     if run is None:
         return None
     return {
@@ -20,12 +20,12 @@ def _run_info(run: SyncRun | None) -> dict | None:
         "started_at": run.started_at,
         "finished_at": run.finished_at,
         "error": run.error,
-        "detail": run.detail,
+        "detail": run.detail if role == "owner" else None,  # reconciliation differences hold daily sales
     }
 
 
-@router.get("/sync/status", dependencies=[Cashier])
-def sync_status() -> dict:
+@router.get("/sync/status")
+def sync_status(user: CurrentUser = Depends(require("cashier"))) -> dict:
     """Last synced time plus a clear state: ok, late, failing or never."""
     with get_session_factory()() as s:
         def latest(kind: str, status: str | None = None) -> SyncRun | None:
@@ -40,13 +40,14 @@ def sync_status() -> dict:
         age = (
             (datetime.now(timezone.utc) - last_ok.finished_at).total_seconds() if last_ok else None
         )
+        late_after = settings.late_after_seconds(datetime.now())
         if (last_delta and last_delta.status == "failed") or (
             last_reconcile and last_reconcile.status == "failed"
         ):
             state = "failing"
         elif last_ok is None:
             state = "never"
-        elif age > settings.sync_late_seconds:
+        elif age > late_after:
             state = "late"
         else:
             state = "ok"
@@ -54,7 +55,7 @@ def sync_status() -> dict:
             "state": state,
             "last_synced_at": last_ok.finished_at if last_ok else None,
             "seconds_since_last_sync": age,
-            "late_after_seconds": settings.sync_late_seconds,
-            "last_delta": _run_info(last_delta),
-            "last_reconcile": _run_info(last_reconcile),
+            "late_after_seconds": late_after,
+            "last_delta": _run_info(last_delta, user.role),
+            "last_reconcile": _run_info(last_reconcile, user.role),
         }

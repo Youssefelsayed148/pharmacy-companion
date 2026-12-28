@@ -94,6 +94,9 @@ class PostgresAdapter:
         return [tm.source for tm in mapping.tables.values()
                 if self._select(query, (sql.Identifier(tm.source).as_string(self._connection()),))[0]["w"]]
 
+    def clock(self) -> datetime:
+        return self._select(sql.SQL("SELECT LOCALTIMESTAMP AS t"))[0]["t"]
+
     def fetch_keys(self, tm: TableMapping) -> set[str]:
         query = sql.SQL("SELECT CAST({} AS TEXT) AS k FROM {}").format(
             sql.Identifier(tm.key), sql.Identifier(tm.source))

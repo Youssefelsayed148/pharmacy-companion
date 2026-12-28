@@ -16,6 +16,9 @@ class SourceAdapter(Protocol):
     def write_privileges(self, mapping: Mapping) -> list[str]:
         """Mapped tables this login could change. Must be empty."""
 
+    def clock(self) -> datetime:
+        """The source's own local time, without a zone, like the times in its tables."""
+
     def fetch_changed(self, table: str, tm: TableMapping, after: tuple[datetime, str] | None,
                       limit: int) -> list[dict]:
         """Rows changed after (modified, key), oldest first, at most `limit`."""

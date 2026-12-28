@@ -15,38 +15,35 @@ def local_day(moment) -> date:
     return moment.astimezone().date()
 
 
-def receipts(session: Session) -> dict[int, dict[str, dict]]:
-    """order id -> item -> {ordered, received, received_value}. Each received unit counts for one order only,
-    the oldest first. A purchase counts when it was first seen after the approval and is not dated before it."""
+def receipts(session: Session, wait_days: int) -> dict[int, dict[str, dict]]:
+    """order id -> item -> {ordered, received, received_value}. Each received unit counts for one order only.
+
+    A purchase counts for an order when it was first seen after the approval, is not dated before it, and was seen
+    before the order ended. Of the orders it fits, those still expected on its date come first (oldest first), then
+    the late ones: goods that arrive now belong to the order that replaced a late one."""
     orders = list(session.scalars(select(OrderDraft).where(
         OrderDraft.status != "cancelled", OrderDraft.purchases_seen.is_not(None)).order_by(OrderDraft.id)))
-    out: dict[int, dict[str, dict]] = {}
+    out = {o.id: {l["item_source_id"]: {"ordered": l["qty"], "received": 0, "received_value": Decimal(0)}
+                  for l in o.lines} for o in orders}
     if not orders:
         return out
-    items = {l["item_source_id"] for o in orders for l in o.lines}
-    rows: dict[str, list[list]] = defaultdict(list)  # item -> [purchase, units not yet matched]
+
+    def fits(o: OrderDraft, p: PurchaseLine) -> bool:
+        return (p.id > o.purchases_seen and (o.purchases_end is None or p.id <= o.purchases_end)
+                and p.purchased_at.date() >= local_day(o.approved_at)
+                and not (o.supplier_source_id and p.supplier_source_id and p.supplier_source_id != o.supplier_source_id))
+
     for p in session.scalars(select(PurchaseLine).where(
-            PurchaseLine.item_source_id.in_(items), PurchaseLine.quantity > 0,
+            PurchaseLine.item_source_id.in_({i for lines in out.values() for i in lines}), PurchaseLine.quantity > 0,
             PurchaseLine.id > orders[0].purchases_seen).order_by(PurchaseLine.purchased_at, PurchaseLine.id)):
-        rows[p.item_source_id].append([p, p.quantity])
-    for o in orders:
-        first = local_day(o.approved_at)
-        last = local_day(o.ended_at) if o.ended_at else None
-        out[o.id] = {}
-        for line in o.lines:
-            entry = {"ordered": line["qty"], "received": 0, "received_value": Decimal(0)}
-            for row in rows[line["item_source_id"]]:
-                p, left = row
-                if (not left or p.id <= o.purchases_seen or p.purchased_at.date() < first
-                        or (last and p.purchased_at.date() > last)
-                        or (o.supplier_source_id and p.supplier_source_id
-                            and p.supplier_source_id != o.supplier_source_id)):
-                    continue
-                take = min(left, entry["ordered"] - entry["received"])
-                row[1] -= take
-                entry["received"] += take
-                entry["received_value"] += take * p.unit_cost
-            out[o.id][line["item_source_id"]] = entry
+        left, day = p.quantity, p.purchased_at.date()
+        mine = [o for o in orders if p.item_source_id in out[o.id] and fits(o, p)]
+        for o in sorted(mine, key=lambda o: (local_day(o.approved_at) < day - timedelta(days=wait_days), o.id)):
+            entry = out[o.id][p.item_source_id]
+            take = min(left, entry["ordered"] - entry["received"])
+            entry["received"] += take
+            entry["received_value"] += take * p.unit_cost
+            left -= take
     return out
 
 
@@ -65,7 +62,7 @@ def order_state(order: OrderDraft, received: dict[str, dict] | None, as_of: date
 
 def open_lines(session: Session, as_of: date, wait_days: int) -> list[tuple[dict, int]]:
     """(order line, units still to come) for every order that is still expected."""
-    got = receipts(session)
+    got = receipts(session, wait_days)
     out = []
     for o in session.scalars(select(OrderDraft).where(OrderDraft.id.in_(list(got)))):
         if order_state(o, got[o.id], as_of, wait_days) in ("waiting", "partly_received"):
@@ -84,8 +81,9 @@ def on_order(session: Session, as_of: date, wait_days: int) -> dict[str, int]:
 
 
 def last_costs(session: Session, items: set[str] | None = None) -> dict[str, Decimal]:
-    """Latest known purchase cost per item."""
-    q = select(PurchaseLine.item_source_id, PurchaseLine.unit_cost).order_by(PurchaseLine.purchased_at, PurchaseLine.id)
+    """Latest known purchase cost per item. Free goods and returns say nothing about the price."""
+    q = select(PurchaseLine.item_source_id, PurchaseLine.unit_cost).where(
+        PurchaseLine.quantity > 0, PurchaseLine.unit_cost > 0).order_by(PurchaseLine.purchased_at, PurchaseLine.id)
     if items is not None:
         q = q.where(PurchaseLine.item_source_id.in_(items))
     return dict(session.execute(q).all())  # oldest first, so the latest purchase wins

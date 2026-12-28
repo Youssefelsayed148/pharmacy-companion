@@ -21,6 +21,7 @@ export const source = {
   connectError: (e: string) => `Could not connect (${e}). Check that the pharmacy computer is on and the login is correct.`,
   missing: (list: string) => `Not found in the pharmacy system: ${list}. Fix the mapping file.`,
   writable: (list: string) => `This login can change data (${list}). Ask for a read-only login.`,
+  clock: (n: number) => `The pharmacy system's clock is ${Math.abs(n)} minutes ${n > 0 ? "ahead of" : "behind"} the companion's. Sales would land in the wrong day or shift. Set PHARMACY_TZ in the environment file to the pharmacy's time zone, then restart the companion.`,
   tablesTitle: "Synced tables",
   colTable: "Table",
   colRows: "Rows",

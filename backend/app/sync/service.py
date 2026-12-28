@@ -1,8 +1,8 @@
-"""Runs a sync or reconciliation with the real settings. One run at a time."""
+"""Runs a sync or reconciliation with the real settings. One run at a time, also across processes."""
 import logging
 import threading
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.adapters.base import get_adapter
 from app.config import settings
@@ -21,6 +21,7 @@ from app.sync.runlog import run_logged
 log = logging.getLogger("sync")
 _lock = threading.Lock()
 _rules_lock = threading.Lock()
+SYNC_LOCK = 720_014  # a sync started from the command line waits for the one the backend is running
 
 
 def _record_mapping_version(session_factory, mapping, content_hash: str) -> None:
@@ -57,7 +58,8 @@ def _run(kind: str, work):
         finally:
             adapter.close()
 
-    with _lock:
+    with _lock, sf() as holder:
+        holder.execute(select(func.pg_advisory_xact_lock(SYNC_LOCK)))  # freed when this session ends, however it ends
         return run_logged(sf, kind, job)
 
 

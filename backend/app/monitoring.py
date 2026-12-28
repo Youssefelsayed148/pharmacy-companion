@@ -138,7 +138,7 @@ def _disk(s: Session) -> dict:
 
 def status() -> dict:
     checks = {
-        "source": lambda s: _run_part(s, "source", "delta", timedelta(seconds=settings.sync_late_seconds)),
+        "source": lambda s: _run_part(s, "source", "delta", timedelta(seconds=settings.late_after_seconds(datetime.now()))),
         "reconciliation": lambda s: _run_part(s, "reconciliation", "reconcile", DAILY_LATE),
         "jobs": _jobs, "backups": lambda s: _backups(), "reports": _reports, "notifications": _notifications, "disk": _disk,
     }

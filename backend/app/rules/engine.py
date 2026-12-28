@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.models import Alert, AlertAction, KpiSnapshot
@@ -42,7 +42,7 @@ def run_rules(session_factory, as_of: date | None = None, kinds: list[str] | Non
                     s.add(alert)
                     new += 1
                 elif alert.status == "resolved":
-                    alert.status, alert.resolved_at, alert.snoozed_until = "open", None, None
+                    alert.status, alert.resolved_at, alert.snoozed_until, alert.assignee = "open", None, None, None
                     reopened += 1
                 alert.horizon = c.horizon
                 alert.item_source_id = c.item_source_id
@@ -66,10 +66,17 @@ def _snapshot_kpis(s, day: date, now: datetime) -> None:
     def visible(q):
         return q.where(Alert.status == "open", or_(Alert.snoozed_until.is_(None), Alert.snoozed_until <= now))
 
-    expiring = s.scalar(visible(select(func.coalesce(func.sum(Alert.value_at_risk), 0)).where(Alert.kind == "expiry")))
+    def value_of(kind):
+        """None when there are alerts but not one has a known value."""
+        total, count = s.execute(visible(select(func.sum(Alert.value_at_risk), func.count()).where(Alert.kind == kind))).one()
+        return total if count else 0
+
     below = s.scalar(visible(select(func.count()).where(Alert.kind == "shortage")))
-    dead = s.scalar(visible(select(func.coalesce(func.sum(Alert.value_at_risk), 0)).where(Alert.kind == "dead_stock")))
-    for key, value in (("expiring_value", expiring), ("items_below_minimum", below), ("dead_stock_value", dead)):
+    for key, value in (("expiring_value", value_of("expiry")), ("items_below_minimum", below),
+                       ("dead_stock_value", value_of("dead_stock"))):
+        if value is None:  # unknown: no point in the history rather than a zero
+            s.execute(delete(KpiSnapshot).where(KpiSnapshot.day == day, KpiSnapshot.key == key))
+            continue
         stmt = insert(KpiSnapshot).values(day=day, key=key, value=Decimal(value))
         s.execute(stmt.on_conflict_do_update(index_elements=["day", "key"], set_={"value": stmt.excluded.value}))
 

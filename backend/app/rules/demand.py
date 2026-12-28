@@ -4,6 +4,7 @@ Assumption, shown to staff: the earliest-expiring batch is sold first. Expired s
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
 from sqlalchemy import Date, cast, func, select
 from sqlalchemy.orm import Session
@@ -21,10 +22,14 @@ class Demand:
     days: int | None  # None: not enough sales history, every rate is unknown
     units: dict[str, int]
 
-    def rate(self, item_source_id: str) -> Decimal | None:
+    def rate(self, item_source_id: str) -> Fraction | None:
         if self.days is None:
             return UNKNOWN
         return daily_rate(self.units.get(item_source_id, 0), self.days)
+
+
+def rate_text(rate: Fraction) -> str:
+    return str((Decimal(rate.numerator) / rate.denominator).quantize(Decimal("0.001")))
 
 
 def read_demand(session: Session, as_of: date, window: int) -> Demand:
@@ -37,7 +42,7 @@ def read_demand(session: Session, as_of: date, window: int) -> Demand:
     return Demand(days, units_sold(session, as_of, days))
 
 
-def unsold_by_batch(batches: list[tuple[str, int, int]], rate: Decimal | None) -> dict[str, int | None]:
+def unsold_by_batch(batches: list[tuple[str, int, int]], rate: Fraction | None) -> dict[str, int | None]:
     """batches: (key, quantity, days left) of ONE item. Returns units likely unsold at each batch's expiry.
 
     Up to its expiry date a batch can sell floor(rate x days left) units, minus what earlier batches
@@ -56,11 +61,11 @@ def unsold_by_batch(batches: list[tuple[str, int, int]], rate: Decimal | None) -
     return out
 
 
-def days_of_cover(stock: int | None, rate: Decimal | None) -> int | None:
+def days_of_cover(stock: int | None, rate: Fraction | None) -> int | None:
     """Whole days the stock lasts at the current pace. None when unknown or when nothing sells."""
     if stock is None or not rate:
         return None
-    return int(Decimal(max(stock, 0)) / rate)
+    return int(max(stock, 0) / rate)
 
 
 def backtest(session: Session, as_of: date, window: int = 30, ahead: int = 14, folds: int = 4) -> dict:

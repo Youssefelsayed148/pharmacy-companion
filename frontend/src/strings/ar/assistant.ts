@@ -43,8 +43,9 @@ export const assistant: Strings["assistant"] = {
       const lines = sup.map((x) => `${x.supplier_name}: ${items(x.lines)}، حوالي ${money(x.est_total, cur)}`).join("؛ ");
       return `${items(d.items_below_minimum)} تحت الحد الأدنى. الطلبيات المقترحة: ${lines}.`;
     },
-    sales_today: (d, cur) =>
-      `مبيعات اليوم: ${money(d.today?.total, cur)} من ${d.today?.invoices ?? 0} فاتورة. نفس اليوم من الأسبوع الماضي: ${money(d.same_day_last_week?.total, cur)} (${pct(d.change_pct ?? null)}).`,
+    sales_today: (d, cur) => d.today?.total === null
+      ? `مبيعات اليوم مخفية حتى إغلاق الوردية. نفس اليوم من الأسبوع الماضي: ${money(d.same_day_last_week?.total, cur)}.`
+      : `مبيعات اليوم: ${money(d.today?.total, cur)} من ${d.today?.invoices ?? 0} فاتورة. نفس اليوم من الأسبوع الماضي: ${money(d.same_day_last_week?.total, cur)} (${pct(d.change_pct ?? null)}).`,
     dead_stock: (d, cur) => {
       if (!d.items) return "لا يوجد مخزون راكد الآن.";
       const top = (d.top ?? []).map((t) => `${t.item_name}: ${money(t.value_at_risk, cur)}`).join("؛ ");
