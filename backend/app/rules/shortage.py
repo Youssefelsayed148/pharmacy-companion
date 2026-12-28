@@ -4,8 +4,9 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Item, ItemRule, PurchaseLine, StockLevel
-from app.rules.common import Candidate, get_params, reorder_quantity
+from app.models import Item, ItemRule, StockLevel, SupplierRule
+from app.orders import last_costs, on_order
+from app.rules.common import Candidate, get_params, order_quantity, reorder_quantity
 from app.rules.demand import days_of_cover, read_demand
 
 
@@ -13,12 +14,13 @@ def _order_candidates(session: Session, as_of: date, kind: str) -> list[Candidat
     """shortage: below the minimum. stockout_risk: still at or above it, but selling out before a delivery could
     arrive. An item is in one list only."""
     params = get_params(session)
-    lead, cover = params["lead_time_days"], params["cover_days"]
+    cover = params["cover_days"]
+    leads = dict(session.execute(select(SupplierRule.supplier_source_id, SupplierRule.lead_time_days)
+                                 .where(SupplierRule.lead_time_days.is_not(None))).all())
+    coming = on_order(session, as_of, params["on_order_days"])
     demand = read_demand(session, as_of, params["rate_window_days"])
     # Latest known purchase cost per item, for an estimated order value.
-    last_cost = dict(session.execute(  # oldest first, so the latest purchase wins
-        select(PurchaseLine.item_source_id, PurchaseLine.unit_cost)
-        .order_by(PurchaseLine.purchased_at, PurchaseLine.id)).all())
+    last_cost = last_costs(session)
     point = func.coalesce(ItemRule.reorder_point, Item.min_qty)
     rows = session.execute(
         select(Item, StockLevel.quantity, point, ItemRule)
@@ -28,11 +30,15 @@ def _order_candidates(session: Session, as_of: date, kind: str) -> list[Candidat
     out = []
     for item, stock, minimum, rule in rows:
         rate = demand.rate(item.source_id)
+        lead = leads.get(item.supplier_source_id, params["lead_time_days"])
+        expected = coming.get(item.source_id, 0)
         left = days_of_cover(stock, rate)
         below = stock < minimum
         if below != (kind == "shortage") or (not below and (left is None or left > lead)):
             continue
-        qty = reorder_quantity(rate or Decimal(0), lead, cover, stock, minimum)
+        needed = reorder_quantity(rate or Decimal(0), lead, cover, stock + expected, minimum)
+        pack, smallest = (rule.pack_size, rule.min_order_qty) if rule else (None, None)
+        qty = order_quantity(needed, pack, smallest)
         cost = last_cost.get(item.source_id)
         out.append(Candidate(
             key=f"{kind}:{item.source_id}",
@@ -50,6 +56,10 @@ def _order_candidates(session: Session, as_of: date, kind: str) -> list[Candidat
                 "daily_rate": str(rate.quantize(Decimal("0.001"))) if rate is not None else None,
                 "lead_time_days": lead,
                 "cover_days": cover,
+                "on_order_qty": expected,
+                "needed_qty": needed,
+                "pack_size": pack,
+                "min_order_qty": smallest,
                 "suggested_qty": qty,
                 "est_unit_cost": str(cost) if cost is not None else None,
                 "est_line_total": str(qty * cost) if cost is not None else None,

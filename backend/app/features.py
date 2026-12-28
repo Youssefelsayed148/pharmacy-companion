@@ -14,6 +14,7 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "expiry": (("batch",), ()),
     "shortage": (("item.min_qty",), ()),
     "orders": ((), ("shortage",)),
+    "price_comparison": (("purchase_line",), ("orders",)),
     "dead_stock": (("batch", "sale_line"), ()),
     "overstock": (("batch", "sale_line"), ()),
     "sales": (("sale_line",), ()),
@@ -25,6 +26,7 @@ MODULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "ai_assistant": ((), ()),
     "telegram": ((), ("reports",)),
 }
+DEFAULT_OFF = {"price_comparison"}  # on only after someone checked that costs are per the same unit
 ALERT_KINDS = {"expiry": "expiry", "shortage": "shortage", "stockout_risk": "shortage",
                "dead_stock": "dead_stock", "overstock": "overstock"}  # alert kind -> module
 
@@ -55,7 +57,7 @@ def states(session: Session | None = None) -> dict[str, dict]:
         reason = None
         if name in blocked:
             reason = "deployment"
-        elif chosen.get(name) is False:
+        elif not chosen.get(name, name not in DEFAULT_OFF):
             reason = "off"
         elif name == "ai_assistant" and not settings.ai_enabled:
             reason = "not_configured"

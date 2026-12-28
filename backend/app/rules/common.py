@@ -16,6 +16,7 @@ DEFAULTS = {
     "lead_time_days": 3,
     "cover_days": 14,
     "overstock_days": 120,
+    "on_order_days": 30,  # an approved order older than this no longer counts as on its way
 }
 
 
@@ -82,3 +83,11 @@ def reorder_quantity(rate: Decimal, lead_time_days: int, cover_days: int, stock:
     """Cover lead time plus cover days of sales, minus stock; never less than what restores the minimum."""
     target = ceil_units(rate * (lead_time_days + cover_days))
     return max(0, target - stock, min_qty - stock)
+
+
+def order_quantity(needed: int, pack_size: int | None, min_order_qty: int | None) -> int:
+    """At least the smallest order, rounded up to whole packs. Nothing needed stays nothing."""
+    if needed <= 0:
+        return 0
+    qty = max(needed, min_order_qty or 0)
+    return math.ceil(qty / pack_size) * pack_size if pack_size else qty

@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,10 +30,26 @@ class OrderDraft(Base):
     supplier_source_id: Mapped[str | None] = mapped_column(String(64))
     lines: Mapped[list] = mapped_column(JSONB)
     total: Mapped[Decimal] = mapped_column(Numeric(14, 2))
-    status: Mapped[str] = mapped_column(String(20))  # draft | approved
+    status: Mapped[str] = mapped_column(String(20))  # approved | cancelled | closed
     actor: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    request_id: Mapped[str | None] = mapped_column(String(64), unique=True)  # a repeated request finds this order
+    purchases_seen: Mapped[int | None] = mapped_column(Integer)  # newest purchase_line id at approval
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cancelled or closed
+
+
+class OrderEvent(Base):
+    """What happened to an approved order, and who did it."""
+
+    __tablename__ = "order_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("order_draft.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(20))  # approved | exported | cancelled | closed
+    detail: Mapped[dict | None] = mapped_column(JSONB)
+    actor: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ReportRun(Base):

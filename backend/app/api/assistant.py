@@ -47,7 +47,7 @@ def ask(q: Literal["expiring", "order", "sales_today", "dead_stock"], user: Curr
     elif q == "order":
         groups = _groups()
         data = {
-            "items_below_minimum": sum(len(g["lines"]) for g in groups),
+            "items_below_minimum": sum(l["reason"] == "shortage" for g in groups for l in g["lines"]),
             "suppliers": [{"supplier_name": g["supplier_name"], "lines": len(g["lines"]),
                            # order totals are a pharmacist matter: the cashier sees counts only
                            **({"est_total": g["est_total"]} if user.role != "cashier" else {})} for g in groups],

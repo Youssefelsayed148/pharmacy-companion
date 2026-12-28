@@ -58,9 +58,10 @@ def _get_expiring(_: dict) -> dict:
 
 def _get_shortages(_: dict) -> dict:
     groups = _groups()
-    return {"items_below_minimum": sum(len(g["lines"]) for g in groups),
+    return {"items_below_minimum": sum(l["reason"] == "shortage" for g in groups for l in g["lines"]),
             "suppliers": [{"supplier_name": g["supplier_name"], "est_total": g["est_total"],
-                           "lines": [{"item_name": l["item_name"], "suggested_qty": l["suggested_qty"]} for l in g["lines"][:8]]}
+                           "lines": [{"item_name": l["item_name"], "suggested_qty": l["suggested_qty"], "stock": l["stock"],
+                                      "days_of_cover": l.get("days_of_cover"), "already_on_order": l.get("on_order_qty", 0)} for l in g["lines"][:8]]}
                           for g in groups]}
 
 

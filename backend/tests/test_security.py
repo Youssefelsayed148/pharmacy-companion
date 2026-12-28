@@ -2,7 +2,7 @@
 import io
 import os
 import stat
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import psycopg
@@ -15,7 +15,7 @@ from app import backup
 from app.auth import create_user, hash_password, verify_password
 from app.config import settings
 from app.main import app
-from app.models import ActivityLog, AppSession, BackupRun, Customer
+from app.models import ActivityLog, AppSession, BackupRun, Customer, Item, PurchaseLine, Supplier
 
 PW = "correct-horse-battery"
 
@@ -157,7 +157,14 @@ def test_password_change_ends_other_sessions(users):
 def test_order_export_as_excel_has_real_numbers(companion):
     from openpyxl import load_workbook
     c = TestClient(app)
-    body = {"supplier_source_id": "7", "lines": [
+    with companion() as s:
+        s.add(Supplier(source_id="7", name="S"))
+        for sid, name, cost in (("1", "Item one", "6.50"), ("2", "Item two", "0.75")):
+            s.add(Item(source_id=sid, name=name))
+            s.add(PurchaseLine(source_id=sid, purchase_no=sid, item_source_id=sid, quantity=1, unit_cost=Decimal(cost),
+                               purchased_at=datetime(2026, 1, 1)))
+        s.commit()
+    body = {"request_id": "request-1", "supplier_source_id": "7", "lines": [
         {"item_source_id": "1", "item_name": "Item one", "qty": 30, "est_unit_cost": "6.50"},
         {"item_source_id": "2", "item_name": "Item two", "qty": 5, "est_unit_cost": "0.75"}]}
     r = c.post("/orders/approve?format=xlsx", json=body)

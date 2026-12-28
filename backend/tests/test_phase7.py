@@ -105,12 +105,12 @@ def test_failed_second_copy_keeps_the_backup_but_warns(companion, tmp_path):
 def test_cashier_never_gets_order_totals_but_pharmacist_does(companion, monkeypatch):
     monkeypatch.setattr(settings, "auth_required", True)
     monkeypatch.setattr("app.api.assistant._groups", lambda: [
-        {"supplier_name": "Supplier A", "lines": [{"x": 1}, {"x": 2}], "est_total": "198.75"}])
+        {"supplier_name": "Supplier A", "lines": [{"reason": "shortage"}, {"reason": "shortage"}, {"reason": "stockout_risk"}], "est_total": "198.75"}])
     create_user("cash1", PW, "cashier")
     create_user("pharma1", PW, "pharmacist")
     cash = client_for("cash1").get("/assistant/ask", params={"q": "order"}).json()["data"]
     pharma = client_for("pharma1").get("/assistant/ask", params={"q": "order"}).json()["data"]
-    assert cash["items_below_minimum"] == 2 and cash["suppliers"] == [{"supplier_name": "Supplier A", "lines": 2}]
+    assert cash["items_below_minimum"] == 2 and cash["suppliers"] == [{"supplier_name": "Supplier A", "lines": 3}]
     assert "198.75" not in json.dumps(cash)
     assert pharma["suppliers"][0]["est_total"] == "198.75"
 
