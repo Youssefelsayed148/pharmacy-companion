@@ -9,6 +9,7 @@ from pathlib import Path
 from app.appsettings import DEFAULT_REPORT_HOUR, read_settings
 from app.config import Settings, settings
 from app.db import get_session_factory
+from app.features import enabled
 from app.reports.daily import generate_daily_pdf
 from app.sync import service
 
@@ -48,12 +49,14 @@ def _run_rules(kinds: list[str] | None = None) -> None:
 
 
 def _daily_report() -> None:
+    if not enabled("reports"):
+        return
     try:
         generate_daily_pdf(get_session_factory(), datetime.now().date(), Path(settings.reports_dir))
     except Exception:
         log.exception("daily report failed (recorded in report_run)")
     from app.notify import telegram
-    if telegram.configured():
+    if enabled("telegram"):
         try:
             telegram.send_daily(get_session_factory(), datetime.now().date())
         except Exception:

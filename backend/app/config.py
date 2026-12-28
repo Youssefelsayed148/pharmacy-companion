@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     # Legacy database: READ-ONLY login only. Never an admin login.
     legacy_db_url: str = ""
     mapping_path: str = str(_DEFAULT_MAPPING)
+    source_key: str = "main"  # identity of the connected source (installation or branch)
+    features_disabled: str = ""  # comma-separated module names switched off for this deployment
     legacy_timeout_ms: int = 5000
     reports_dir: str = str(Path(__file__).resolve().parents[2] / "reports")
 

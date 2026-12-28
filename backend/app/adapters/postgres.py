@@ -10,7 +10,7 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from app.mapping import DATE_FIELD, TableMapping
+from app.mapping import DATE_FIELD, STANDARD_FIELDS, Mapping, TableMapping
 
 # Reference columns and identifiers are read as text: legacy keys may be numbers or strings.
 _TEXT_FIELDS = {"invoice_no", "purchase_no"}
@@ -56,7 +56,7 @@ class PostgresAdapter:
                 self._conn.rollback()  # end the read-only transaction
 
     @staticmethod
-    def _select_list(tm: TableMapping) -> sql.Composable:
+    def _select_list(table: str, tm: TableMapping) -> sql.Composable:
         parts = [
             sql.SQL("CAST({} AS TEXT) AS source_id").format(sql.Identifier(tm.key)),
             sql.SQL("{} AS _modified").format(sql.Identifier(tm.modified)),
@@ -67,10 +67,40 @@ class PostgresAdapter:
                 parts.append(sql.SQL("CAST({} AS TEXT) AS {}").format(ident, sql.Identifier(field)))
             else:
                 parts.append(sql.SQL("{} AS {}").format(ident, sql.Identifier(field)))
+        for field in STANDARD_FIELDS[table]:
+            if field not in tm.columns:  # not available in this source: stored as unknown (NULL), never 0
+                parts.append(sql.SQL("NULL AS {}").format(sql.Identifier(field)))
         return sql.SQL(", ").join(parts)
 
+    def describe(self, mapping: Mapping) -> list[str]:
+        rows = self._select(sql.SQL(
+            "SELECT table_name, column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema()"))
+        have: dict[str, set[str]] = {}
+        for r in rows:
+            have.setdefault(r["table_name"], set()).add(r["column_name"])
+        missing = []
+        for tm in mapping.tables.values():
+            if tm.source not in have:
+                missing.append(tm.source)
+                continue
+            for column in (tm.key, tm.modified, *tm.columns.values()):
+                if column not in have[tm.source]:
+                    missing.append(f"{tm.source}.{column}")
+        return missing
+
+    def write_privileges(self, mapping: Mapping) -> list[str]:
+        query = sql.SQL("SELECT has_table_privilege(current_user, %s::regclass, 'INSERT,UPDATE,DELETE,TRUNCATE') AS w")
+        return [tm.source for tm in mapping.tables.values()
+                if self._select(query, (sql.Identifier(tm.source).as_string(self._connection()),))[0]["w"]]
+
+    def fetch_keys(self, tm: TableMapping) -> set[str]:
+        query = sql.SQL("SELECT CAST({} AS TEXT) AS k FROM {}").format(
+            sql.Identifier(tm.key), sql.Identifier(tm.source))
+        return {r["k"] for r in self._select(query)}
+
     def fetch_changed(
-        self, tm: TableMapping, after: tuple[datetime, str] | None, limit: int
+        self, table: str, tm: TableMapping, after: tuple[datetime, str] | None, limit: int
     ) -> list[dict]:
         """Rows changed after (modified, key), oldest first, at most `limit`."""
         key_text = sql.SQL("CAST({} AS TEXT)").format(sql.Identifier(tm.key))
@@ -81,7 +111,7 @@ class PostgresAdapter:
             where = sql.SQL(" WHERE ({}, {}) > (%s, %s)").format(mod, key_text)
             params = (after[0], after[1])
         query = sql.SQL("SELECT {} FROM {}{} ORDER BY {}, {} LIMIT %s").format(
-            self._select_list(tm), sql.Identifier(tm.source), where, mod, key_text
+            self._select_list(table, tm), sql.Identifier(tm.source), where, mod, key_text
         )
         return self._select(query, params + (limit,))
 
@@ -89,7 +119,7 @@ class PostgresAdapter:
         """All rows whose date column is on or after `since` (used by reconciliation)."""
         date_col = sql.Identifier(tm.columns[DATE_FIELD[table]])
         query = sql.SQL("SELECT {} FROM {} WHERE {} >= %s ORDER BY {}").format(
-            self._select_list(tm), sql.Identifier(tm.source), date_col, sql.Identifier(tm.key)
+            self._select_list(table, tm), sql.Identifier(tm.source), date_col, sql.Identifier(tm.key)
         )
         return self._select(query, (since,))
 

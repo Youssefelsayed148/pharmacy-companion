@@ -1,6 +1,7 @@
 """Every sync run is logged to sync_run. Failures are recorded and re-raised, never swallowed."""
 from datetime import datetime, timezone
 
+from app.config import settings
 from app.models import SyncRun
 
 
@@ -8,10 +9,11 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def run_logged(session_factory, kind: str, fn):
+def run_logged(session_factory, kind: str, fn, mapping_hash: str | None = None):
     """Run fn() and record the outcome in its own transaction. Returns fn's result (a dict)."""
     with session_factory() as s:
-        run = SyncRun(kind=kind, status="running", started_at=_now())
+        run = SyncRun(kind=kind, status="running", started_at=_now(), source_key=settings.source_key,
+                      mapping_hash=mapping_hash)
         s.add(run)
         s.commit()
         run_id = run.id

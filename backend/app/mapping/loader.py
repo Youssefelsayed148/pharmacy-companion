@@ -20,6 +20,15 @@ STANDARD_FIELDS: dict[str, list[str]] = {
     ],
 }
 
+# A source may lack these. What depends on them is switched off or shown as unknown (app/features.py).
+OPTIONAL_TABLES = {"supplier", "batch", "sale_line", "purchase_line"}
+OPTIONAL_FIELDS: dict[str, set[str]] = {
+    "item": {"supplier_source_id", "min_qty", "sell_price"},
+    "batch": {"batch_no", "unit_cost"},
+    "sale_line": {"batch_source_id"},
+    "purchase_line": {"batch_source_id", "supplier_source_id"},
+}
+
 # Tables that are re-checked by date in the nightly reconciliation.
 DATE_FIELD = {"sale_line": "sold_at", "purchase_line": "purchased_at"}
 
@@ -43,7 +52,7 @@ class Mapping(BaseModel):
 def _problems(mapping: Mapping) -> list[str]:
     problems = []
     for table in STANDARD_FIELDS:
-        if table not in mapping.tables:
+        if table not in mapping.tables and table not in OPTIONAL_TABLES:
             problems.append(f"table '{table}' is not mapped")
     for table, tm in mapping.tables.items():
         if table not in STANDARD_FIELDS:
@@ -51,7 +60,7 @@ def _problems(mapping: Mapping) -> list[str]:
             continue
         required = set(STANDARD_FIELDS[table])
         given = set(tm.columns)
-        for field in sorted(required - given):
+        for field in sorted(required - given - OPTIONAL_FIELDS.get(table, set())):
             problems.append(f"{table}: standard field '{field}' is not mapped")
         for field in sorted(given - required):
             problems.append(f"{table}: unknown standard field '{field}'")
