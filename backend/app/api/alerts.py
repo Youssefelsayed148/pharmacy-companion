@@ -59,12 +59,20 @@ def summary() -> dict:
                 q = q.where(Alert.horizon == horizon)
             return s.execute(q).one()
 
+        def unsold_value(horizon=None):
+            """(sum, batches with an unknown figure). The sum is None when every batch is unknown."""
+            q = _visible(select(func.sum(Alert.likely_unsold_value), func.count(),
+                                func.count(Alert.likely_unsold_value)).where(Alert.kind == "expiry"))
+            value, rows, known = s.execute(q if horizon is None else q.where(Alert.horizon == horizon)).one()
+            return (0 if rows == 0 else value), rows - known
+
         by_horizon = {}
         for h in (0, 30, 60, 90):
             value, count = total("expiry", Alert.value_at_risk, h)
-            unsold_h, _ = total("expiry", Alert.likely_unsold_value, h)
-            by_horizon[str(h)] = {"value_at_risk": value, "batches": count, "likely_unsold_value": unsold_h}
-        unsold, _ = total("expiry", Alert.likely_unsold_value)
+            unsold_h, unknown_h = unsold_value(h)
+            by_horizon[str(h)] = {"value_at_risk": value, "batches": count, "likely_unsold_value": unsold_h,
+                                  "unsold_unknown": unknown_h}
+        unsold, _ = unsold_value()
         _, shortages = total("shortage", Alert.id)
         dead_value, dead_count = total("dead_stock", Alert.value_at_risk)
         over_value, over_count = total("overstock", Alert.value_at_risk)

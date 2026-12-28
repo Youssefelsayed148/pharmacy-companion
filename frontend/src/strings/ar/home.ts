@@ -31,7 +31,7 @@ export const home: Strings["home"] = {
   ringCaption: "من الهدف اليومي",
   ringLabel: (p: number) => `الهدف اليومي: تم الوصول إلى ${Math.round(p)} بالمئة`,
   targetUnset: "حدّد هدفًا يوميًا للمبيعات في الإعدادات لرؤية التقدم هنا.",
-  tag: { expired: "منتهي", soon: "ينتهي قريبًا", order: "يلزم طلب", dead: "مخزون راكد", dues: "متأخر", credit: "آجل" },
+  tag: { expired: "منتهي", soon: "ينتهي قريبًا", order: "يلزم طلب", dead: "مخزون راكد", stockout: "على وشك النفاد", over: "مخزون زائد", dues: "متأخر", credit: "آجل" },
   duesTitle: (v: string) => `${v} متأخرة للموردين`,
   duesImpact: (due: string) => `${due} مستحقة إجمالًا`,
   duesWhy: (n: number) => `${suppliers(n)} لديهم فواتير تجاوزت موعد استحقاقها. التأخر في السداد قد يضر بالتوريد وبالشروط. راجع الفواتير وسجّل الدفع.`,
@@ -47,6 +47,14 @@ export const home: Strings["home"] = {
   soonImpact: (unsold: string) => `المتوقع ألا يُباع ${unsold}`,
   soonWhy: (value: string, unsold: string) => `قيمتها معًا ${value} بسعر التكلفة. وبوتيرة البيع الحالية سيبقى حوالي ${unsold} منها دون بيع. أرجعها للمورد أو خفّض سعرها أو قدّم بيعها.`,
   soonAction: "افتح مركز الصلاحية",
+  soonWhyUnknown: (value: string) => `قيمتها معًا ${value} بسعر التكلفة. لا يوجد سجل مبيعات كافٍ لتقدير ما سيُباع منها. راجعها بنفسك.`,
+  soonPartial: (n: number) => `هذا الرقم لا يشمل ${batches(n)} لأن التكلفة أو وتيرة البيع غير معروفة.`,
+  stockoutTitle: (n: number) => `${items(n)} قد تنفد قبل وصول التوريد`,
+  stockoutWhy: "ما زالت فوق حدها الأدنى، لكن المخزون ينتهي خلال مدة التوريد بوتيرة البيع الحالية. اطلب الآن أو راجع الرف.",
+  stockoutAction: "افتح المخزون",
+  overTitle: (n: number) => `${items(n)} مخزونها أكثر من اللازم`,
+  overWhy: (d: number | null) => `بوتيرة البيع الحالية يكفي المخزون أكثر من ${d === null ? "الحد المسموح" : days(d)}. أوقف إعادة الطلب أو اطلب من المورد استرجاع جزء.`,
+  overAction: "افتح المخزون الزائد",
   orderTitle: (n: number) => `${items(n)} تحت الحد الأدنى`,
   orderImpact: (total: string) => `حوالي ${total} لإعادة الطلب`,
   orderWhy: (sup: number) => `الطلبيات المقترحة جاهزة لـ${suppliers(sup)}، بحسب المبيعات الأخيرة ومدة التوريد. راجع الكميات ووافق.`,
@@ -56,8 +64,9 @@ export const home: Strings["home"] = {
   deadWhy: "مال راكد على الرف. فكّر في خصم أو إرجاع للمورد أو إيقاف إعادة الطلب.",
   deadAction: "افتح المخزون الراكد",
   batchTitle: (name: string, no: string | null) => `${name}${no ? `، تشغيلة ${no}` : ""}`,
-  batchWhy: (d: number, qty: number, unsold: number) => d < 0
+  batchWhy: (d: number, qty: number, unsold: number | null) => d < 0
     ? `انتهت منذ ${days(-d)} وتبقّى ${units(qty)}.`
+    : unsold === null ? `تنتهي بعد ${days(d)} وتبقّى ${units(qty)}. وتيرة البيع غير معروفة بعد.`
     : `تنتهي بعد ${days(d)} وتبقّى ${units(qty)}. وبوتيرة البيع الحالية ستبقى حوالي ${units(unsold)} دون بيع.`,
   batchImpact: (v: string) => `${v} بسعر التكلفة`,
   openItem: "افتح الصنف",

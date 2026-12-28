@@ -29,7 +29,7 @@ export const home = {
   ringCaption: "of the daily target",
   ringLabel: (p: number) => `Daily target: ${Math.round(p)} percent reached`,
   targetUnset: "Set a daily sales target in settings to see progress here.",
-  tag: { expired: "Expired", soon: "Expiring soon", order: "Order needed", dead: "Dead stock", dues: "Overdue", credit: "Credit" },
+  tag: { expired: "Expired", soon: "Expiring soon", order: "Order needed", dead: "Dead stock", stockout: "Running out", over: "Too much stock", dues: "Overdue", credit: "Credit" },
   duesTitle: (v: string) => `${v} overdue to suppliers`,
   duesImpact: (due: string) => `${due} due in total`,
   duesWhy: (n: number) => `${n} ${n === 1 ? "supplier has" : "suppliers have"} invoices past their due date. Paying late can hurt supply and terms. Review the invoices and record the payment.`,
@@ -45,6 +45,14 @@ export const home = {
   soonImpact: (unsold: string) => `${unsold} likely unsold`,
   soonWhy: (value: string, unsold: string) => `Together they are worth ${value} at cost. At the current sales pace about ${unsold} of it will stay unsold. Return to the supplier, discount, or move it forward.`,
   soonAction: "Open Expiry center",
+  soonWhyUnknown: (value: string) => `Together they are worth ${value} at cost. There is not enough sales history to say how much will sell. Check them by hand.`,
+  soonPartial: (n: number) => `${n} ${n === 1 ? "batch is" : "batches are"} not in that figure because the cost or the sales pace is unknown.`,
+  stockoutTitle: (n: number) => `${n} ${n === 1 ? "item may" : "items may"} run out before a delivery arrives`,
+  stockoutWhy: "They are still above their minimum, but at the current sales pace the stock ends within the supplier lead time. Order now or check the shelf.",
+  stockoutAction: "Open Stock",
+  overTitle: (n: number) => `${n} ${n === 1 ? "item has" : "items have"} more stock than needed`,
+  overWhy: (days: number | null) => `At the current sales pace the stock lasts longer than ${days === null ? "the limit" : `${days} days`}. Stop reordering, or ask the supplier to take some back.`,
+  overAction: "Open too much stock",
   orderTitle: (n: number) => `${n} items are below their minimum`,
   orderImpact: (total: string) => `about ${total} to reorder`,
   orderWhy: (sup: number) => `Draft orders are ready for ${sup} ${sup === 1 ? "supplier" : "suppliers"}, sized from recent sales and lead time. Review the quantities and approve.`,
@@ -54,8 +62,9 @@ export const home = {
   deadWhy: "Money is sitting on the shelf. Consider a discount, a return to the supplier, or stopping reorders.",
   deadAction: "Open dead stock",
   batchTitle: (name: string, no: string | null) => `${name}${no ? `, batch ${no}` : ""}`,
-  batchWhy: (days: number, qty: number, unsold: number) => days < 0
+  batchWhy: (days: number, qty: number, unsold: number | null) => days < 0
     ? `Expired ${-days} days ago with ${qty} units left.`
+    : unsold === null ? `Expires in ${days} days with ${qty} units left. The sales pace is not known yet.`
     : `Expires in ${days} days with ${qty} units left. At the current sales pace about ${unsold} units will stay unsold.`,
   batchImpact: (v: string) => `${v} at cost`,
   openItem: "Open item",

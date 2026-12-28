@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post } from "./api";
 import type {
-  Alert, AlertSummary, AssistantAnswer, AssistantKind, ItemDetail, KpiHistory, OrderGroup,
-  SalesOverview, SearchResults, Settings, StockList, SyncStatus, DailyReport,
-  ActivityRow, AppUserRow, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, NotificationStatus, CreditCustomerDetail, CreditOverview, DuesOverview, DuesSupplierDetail, Shift, UnbilledPurchase,
+  ActivityRow, Alert, AlertHistoryRow, AlertSummary, AppUserRow, AssistantAnswer, AssistantKind, BackupRunRow, BackupStatus, ChatAnswer, ChatTurn, CreditCustomerDetail, CreditOverview, DailyReport, DuesOverview, DuesSupplierDetail, ForecastCheck, ItemDetail, ItemRule, KpiHistory, NotificationStatus, OrderGroup, Outcome, QualityReport, SalesOverview, SearchResults, Settings, Shift, StockList, SyncStatus, UnbilledPurchase,
 } from "./types";
 
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), staleTime: 60_000 });
@@ -40,8 +38,8 @@ export function useAsk() {
 export function useAlertAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id: number; action: "done" | "postponed"; snoozed_until?: string }) =>
-      post(`/alerts/${v.id}/actions`, { action: v.action, snoozed_until: v.snoozed_until ?? null }),
+    mutationFn: (v: { id: number; action: "done" | "postponed"; snoozed_until?: string; outcome?: Outcome }) =>
+      post(`/alerts/${v.id}/actions`, { action: v.action, snoozed_until: v.snoozed_until ?? null, outcome: v.outcome ?? null }),
     onSuccess: () => {
       for (const key of ["alerts", "summary", "orders", "stock", "item", "kpi"]) qc.invalidateQueries({ queryKey: [key] });
     },
@@ -49,6 +47,20 @@ export function useAlertAction() {
 }
 
 export const tomorrowIso = () => new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+
+// v2: planning and data checks
+export const useAlertHistory = (id: number, enabled: boolean) =>
+  useQuery({ queryKey: ["alert-history", id], queryFn: () => api<AlertHistoryRow[]>(`/alerts/${id}/actions`), enabled });
+export const useQuality = () => useQuery({ queryKey: ["quality"], queryFn: () => api<QualityReport>("/inventory/quality") });
+export const useForecastCheck = (enabled: boolean) =>
+  useQuery({ queryKey: ["forecast-check"], queryFn: () => api<ForecastCheck>("/inventory/forecast-check"), enabled, staleTime: 10 * 60_000 });
+export function useSaveRule(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rule: ItemRule) => api<ItemRule>(`/items/${encodeURIComponent(id)}/rule`, { method: "PUT", body: JSON.stringify(rule) }),
+    onSuccess: () => { for (const key of ["item", "stock", "alerts", "summary", "orders"]) qc.invalidateQueries({ queryKey: [key] }); },
+  });
+}
 
 // Phase 4
 export const useShiftCurrent = () => useQuery({ queryKey: ["shift"], queryFn: () => api<{ shift: Shift | null }>("/shifts/current") });

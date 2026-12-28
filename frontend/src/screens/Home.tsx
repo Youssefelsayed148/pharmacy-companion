@@ -52,7 +52,8 @@ export function Home() {
     if (h["30"].batches > 0) list.push({
       key: "soon", impact: Number(h["30"].likely_unsold_value ?? 0),
       node: (c) => <InsightCard key="soon" tag={s.home.tag.soon} tone="warn" impact={s.home.soonImpact(money(h["30"].likely_unsold_value, c))}
-        title={s.home.soonTitle(h["30"].batches)} why={s.home.soonWhy(money(h["30"].value_at_risk, c), money(h["30"].likely_unsold_value, c))}
+        title={s.home.soonTitle(h["30"].batches)}
+        why={`${h["30"].likely_unsold_value === null ? s.home.soonWhyUnknown(money(h["30"].value_at_risk, c)) : s.home.soonWhy(money(h["30"].value_at_risk, c), money(h["30"].likely_unsold_value, c))}${h["30"].unsold_unknown && h["30"].likely_unsold_value !== null ? ` ${s.home.soonPartial(h["30"].unsold_unknown)}` : ""}`}
         actions={[{ label: s.home.soonAction, primary: true, onClick: () => nav("/expiry?tab=30") }]} />,
     });
     if (money_ && summary.items_below_minimum > 0) {
@@ -64,6 +65,18 @@ export function Home() {
           actions={[{ label: s.home.orderAction, primary: true, onClick: () => nav("/orders") }]} />,
       });
     }
+    if (summary.stockout_risk > 0) list.push({
+      key: "stockout", impact: 0,
+      node: () => <InsightCard key="stockout" tag={s.home.tag.stockout} tone="warn"
+        title={s.home.stockoutTitle(summary.stockout_risk)} why={s.home.stockoutWhy}
+        actions={[{ label: money_ && on("orders") ? s.home.orderAction : s.home.stockoutAction, primary: true, onClick: () => nav(money_ && on("orders") ? "/orders" : "/stock") }]} />,
+    });
+    if (summary.overstock.items > 0) list.push({
+      key: "over", impact: Number(summary.overstock.value),
+      node: (c) => <InsightCard key="over" tag={s.home.tag.over} tone="neutral" impact={s.home.deadImpact(money(summary.overstock.value, c))}
+        title={s.home.overTitle(summary.overstock.items)} why={s.home.overWhy(settings?.overstock_days ?? null)}
+        actions={[{ label: s.home.overAction, primary: true, onClick: () => nav("/stock?tab=over") }]} />,
+    });
     if (summary.dead_stock.items > 0) list.push({
       key: "dead", impact: Number(summary.dead_stock.value),
       node: (c) => <InsightCard key="dead" tag={s.home.tag.dead} tone="neutral" impact={s.home.deadImpact(money(summary.dead_stock.value, c))}
@@ -89,8 +102,10 @@ export function Home() {
     const p = a.payload as { days_left: number; quantity: number; likely_unsold_units: number; batch_no: string | null; item_name?: string };
     const actions: InsightAction[] = [
       { label: s.home.openItem, primary: true, onClick: () => setParams({ item: a.item_source_id }) },
+      ...(money_ ? [
       { label: s.snooze, onClick: () => act.mutate({ id: a.id, action: "postponed", snoozed_until: tomorrowIso() }, { onSuccess: () => toast(s.home.snoozeToast) }) },
       { label: s.markDone, onClick: () => act.mutate({ id: a.id, action: "done" }, { onSuccess: () => toast(s.home.doneToast) }) },
+      ] : []),
     ];
     return (
       <InsightCard key={`b${a.id}`} tag={a.horizon === 0 ? s.home.tag.expired : s.home.tag.soon} tone={a.horizon === 0 ? "danger" : "warn"}

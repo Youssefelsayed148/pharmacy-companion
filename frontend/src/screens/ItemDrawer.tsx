@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { BarChart } from "../components/BarChart";
 import { Drawer } from "../components/Drawer";
 import { StatusChip, type Tone } from "../components/StatusChip";
-import { money, pct, shortDate, weekdayInitial } from "../lib/format";
-import { tomorrowIso, useAlertAction, useItem, useSettings } from "../lib/queries";
+import { ItemRuleForm } from "../components/ItemRuleForm";
+import { useAuth } from "../lib/auth";
+import { dateTime, money, pct, shortDate, weekdayInitial } from "../lib/format";
+import { tomorrowIso, useAlertAction, useAlertHistory, useItem, useSettings } from "../lib/queries";
 import { useToast } from "../lib/toast";
 import { s } from "../strings";
 
@@ -18,6 +21,24 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
+function History({ id }: { id: number }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useAlertHistory(id, open);
+  const d = s.stock.drawer;
+  return (
+    <details className="w-full text-[13px]" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-muted">{d.history}</summary>
+      {data?.length === 0 ? <p className="mt-1 text-muted">{d.historyEmpty}</p> : (
+        <ul className="mt-1 flex flex-col gap-1">
+          {data?.map((h) => (
+            <li key={h.created_at}>{dateTime(h.created_at)} · {d.actionNames[h.action] ?? h.action}{h.outcome ? `: ${s.expiry.outcomes[h.outcome] ?? h.outcome}` : ""}{h.actor ? ` · ${h.actor}` : ""}</li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
 /** Global item drawer: opens whenever the URL has ?item=<item_source_id>. Esc closes it. */
 export function ItemDrawer() {
   const [params, setParams] = useSearchParams();
@@ -28,6 +49,8 @@ export function ItemDrawer() {
   const cur = settings?.currency ?? null;
   const { data, isLoading, isError } = useItem(id);
   const act = useAlertAction();
+  const { can } = useAuth();
+  const staff = can("pharmacist");
   const d = s.stock.drawer;
 
   const close = () => setParams((prev) => { const n = new URLSearchParams(prev); n.delete("item"); return n; });
@@ -64,7 +87,9 @@ export function ItemDrawer() {
               <Fact label={d.sellPrice} value={money(data.sell_price, cur)} />
               <Fact label={d.avgCost} value={money(data.avg_cost, cur)} />
               <Fact label={d.margin} value={data.margin_pct === null ? s.noValue : pct(data.margin_pct).replace("+", "")} />
-              <Fact label={d.sold30} value={d.units(data.units_30d)} />
+              <Fact label={d.sold30} value={data.units_30d === null ? s.noValue : d.units(data.units_30d)} />
+              <Fact label={d.cover} value={data.days_of_cover === null ? s.noValue : s.stock.coverDays(data.days_of_cover)} />
+              {data.barcode ? <Fact label={d.barcode} value={data.barcode} /> : null}
             </dl>
           </section>
 
@@ -90,8 +115,9 @@ export function ItemDrawer() {
                     </div>
                     <div className="mt-1 text-xs text-muted">{d.expires(shortDate(b.expiry_date))} · {d.quantity(b.quantity)} · {d.atRisk(money(b.value_at_risk, cur))}</div>
                     <div className="mt-2">
-                      {b.verdict === "sells_in_time"
-                        ? <StatusChip tone="ok">{d.sellsInTime}</StatusChip>
+                      {b.verdict === "expired" ? null : b.likely_unsold_units === null
+                        ? <StatusChip tone="neutral">{d.unknownPace}</StatusChip>
+                        : b.likely_unsold_units === 0 ? <StatusChip tone="ok">{d.sellsInTime}</StatusChip>
                         : <StatusChip tone="warn">{d.likelyUnsold(b.likely_unsold_units)}</StatusChip>}
                     </div>
                   </li>
@@ -110,13 +136,16 @@ export function ItemDrawer() {
                     {a.kind === "expiry" ? <span className="text-muted">{d.horizon(a.horizon)}</span> : null}
                     <StatusChip tone={STATUS_TONE[a.status] ?? "neutral"}>{d.status[a.status] ?? a.status}</StatusChip>
                     {a.value_at_risk ? <span className="ms-auto tabular-nums text-muted">{d.atRisk(money(a.value_at_risk, cur))}</span> : null}
+                    {staff ? <History id={a.id} /> : null}
                   </li>
                 ))}
               </ul>
             )}
           </section>
 
-          <section aria-labelledby="item-actions">
+          {staff ? <ItemRuleForm key={data.item_source_id} item={data} /> : null}
+
+          {staff ? <section aria-labelledby="item-actions">
             <h3 id="item-actions" className="mb-2 text-sm font-bold">{d.actions}</h3>
             <div className="flex flex-wrap gap-2">
               {data.suggested_order_qty !== null ? (
@@ -127,7 +156,7 @@ export function ItemDrawer() {
               <button type="button" className={btn} disabled={openAlerts.length === 0 || act.isPending} onClick={() => apply("postponed")}>{d.snooze}</button>
               <button type="button" className={btn} disabled={openAlerts.length === 0 || act.isPending} onClick={() => apply("done")}>{d.markDone}</button>
             </div>
-          </section>
+          </section> : null}
         </div>
       ) : null}
     </Drawer>

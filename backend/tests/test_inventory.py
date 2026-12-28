@@ -77,6 +77,8 @@ def test_too_little_sales_history_is_unknown_and_short_history_is_not_diluted(co
         s.commit()
     run_rules(companion, TODAY, ["expiry"])
     a = alerts(companion)["expiry:x"]
+    soon = TestClient(app).get("/alerts/summary").json()["expiring_by_horizon"]["30"]
+    assert soon["likely_unsold_value"] is None and soon["unsold_unknown"] == 1  # unknown, not zero
     assert a.likely_unsold_value is None and a.payload["verdict"] == "unknown" and a.payload["daily_rate"] is None
     with companion() as s:
         sale(s, 2, "A", 4, 10)  # now 10 days of history and 10 units: 1 a day, not 10/30

@@ -337,6 +337,49 @@ function SettingsTab() {
   );
 }
 
+// ---------- Planning ----------
+
+const PLAN = { rate_window_days: [7, 365], lead_time_days: [0, 365], cover_days: [1, 365], overstock_days: [14, 1095], dead_stock_days: [7, 1095] } as const;
+type PlanKey = keyof typeof PLAN;
+const PLAN_KEYS = Object.keys(PLAN) as PlanKey[];
+
+function PlanningCard() {
+  const { data } = useSettings();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [f, setF] = useState<Partial<Record<PlanKey, string>>>({});
+  const [err, setErr] = useState("");
+  const save = useMutation({ mutationFn: (b: Partial<Record<PlanKey, number | null>>) => api<Settings>("/settings", { method: "PUT", body: JSON.stringify(b) }) });
+  if (!data) return null;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const body: Partial<Record<PlanKey, number | null>> = {};
+    for (const k of PLAN_KEYS) {
+      const v = f[k]?.trim();
+      if (v === undefined) continue;
+      const [low, high] = PLAN[k];
+      if (v && !(/^\d+$/.test(v) && Number(v) >= low && Number(v) <= high)) return setErr(s.admin.planInvalid(s.admin.plan[k], low, high));
+      body[k] = v ? Number(v) : null;
+    }
+    setErr("");
+    save.mutate(body, {
+      onSuccess: (r) => { qc.setQueryData(["settings"], r); qc.invalidateQueries(); setF({}); toast(s.admin.settingsSaved); },
+      onError: () => setErr(s.admin.actionFailed),
+    });
+  };
+  return (
+    <Card>
+      <h2 className="text-lg font-bold">{s.admin.planTitle}</h2>
+      <p className="mt-1 text-sm text-muted">{s.admin.planIntro}</p>
+      <form onSubmit={submit} noValidate className="mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
+        {PLAN_KEYS.map((k) => <Field key={k} id={`plan-${k}`} label={s.admin.plan[k]} inputMode="numeric" autoComplete="off" value={f[k] ?? String(data[k])} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} />)}
+        {err ? <p role="alert" className="rounded-xl bg-danger-bg p-3 text-[13px] text-danger sm:col-span-2">{err}</p> : null}
+        <div className="sm:col-span-2"><button type="submit" disabled={save.isPending} className={primaryBtn}>{save.isPending ? s.admin.saving : s.admin.saveSettings}</button></div>
+      </form>
+    </Card>
+  );
+}
+
 // ---------- Screen ----------
 
 export function Admin() {
@@ -352,7 +395,7 @@ export function Admin() {
       <h1 className="text-[28px] font-extrabold tracking-tight">{s.admin.title}</h1>
       <SegmentedTabs value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} tabs={tabs} label={s.admin.tabsLabel}>
         {tab === "users" ? <UsersTab /> : tab === "activity" ? <ActivityTab /> : tab === "backups" ? <BackupsTab />
-          : tab === "features" ? <FeaturesTab /> : tab === "source" ? <SourceTab /> : <SettingsTab />}
+          : tab === "features" ? <FeaturesTab /> : tab === "source" ? <SourceTab /> : <div className="flex flex-col gap-5"><SettingsTab /><PlanningCard /></div>}
       </SegmentedTabs>
     </div>
   );

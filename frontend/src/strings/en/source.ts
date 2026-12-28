@@ -4,7 +4,7 @@ export const source = {
   featuresTitle: "Features",
   featuresIntro: "A switched-off part is hidden everywhere and refused by the server. Its records are kept.",
   features: {
-    expiry: "Expiry center", shortage: "Shortage alerts", orders: "Orders", dead_stock: "Dead stock", sales: "Sales figures",
+    expiry: "Expiry center", shortage: "Shortage alerts", orders: "Orders", dead_stock: "Dead stock", overstock: "Too much stock", sales: "Sales figures",
     reports: "Daily report", closing: "Shift closing", credit: "Customer credit", dues: "Supplier dues",
     assistant: "Fixed assistant questions", ai_assistant: "Free-text assistant (AI)", telegram: "Telegram report",
   } as Record<string, string>,

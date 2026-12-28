@@ -19,21 +19,28 @@ export interface Settings {
   report_hour: number;
   assistant_daily_questions: number;
   assistant_daily_tokens: number;
+  rate_window_days: number; lead_time_days: number; cover_days: number; dead_stock_days: number; overstock_days: number;
 }
 
 export interface AlertPayload { [k: string]: unknown }
 export interface Alert {
-  id: number; kind: "expiry" | "shortage" | "dead_stock"; horizon: number | null; status: string;
+  id: number; kind: "expiry" | "shortage" | "stockout_risk" | "overstock" | "dead_stock"; horizon: number | null; status: string;
   item_source_id: string; batch_source_id: string | null;
   value_at_risk: Money | null; likely_unsold_value: Money | null;
   snoozed_until: string | null; first_seen: string; payload: AlertPayload;
 }
-export interface HorizonSummary { value_at_risk: Money; batches: number; likely_unsold_value?: Money }
+export type Verdict = "sells_in_time" | "likely_unsold" | "expired" | "unknown";
+export const OUTCOMES = ["returned", "moved", "discounted", "written_off", "not_needed", "other"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+export interface AlertHistoryRow { action: string; outcome: string | null; note: string | null; actor: string | null; created_at: string }
+export interface HorizonSummary { value_at_risk: Money; batches: number; likely_unsold_value?: Money | null; unsold_unknown?: number }
 export interface AlertSummary {
   expiring_by_horizon: Record<"0" | "30" | "60" | "90", HorizonSummary>;
-  expiring_likely_unsold_value: Money;
+  expiring_likely_unsold_value: Money | null;
   items_below_minimum: number;
+  stockout_risk: number;
   dead_stock: { items: number; value: Money };
+  overstock: { items: number; value: Money };
   alerts_with_unknown_cost: number;
 }
 
@@ -62,16 +69,27 @@ export interface OrderGroup { supplier_source_id: string | null; supplier_name: 
 export interface StockRow {
   item_source_id: string; name: string; supplier_name: string | null; stock: number | null; min_qty: number | null;
   health: "out" | "low" | "ok" | "unknown"; units_30d: number | null; value: Money | null; has_expiry_alert: boolean; is_dead: boolean;
+  is_overstocked: boolean; days_of_cover: number | null;
 }
 export interface StockList { total: number; items: StockRow[] }
 
 export interface ItemBatch {
   batch_source_id: string; batch_no: string | null; expiry_date: string; days_left: number; quantity: number;
-  unit_cost: Money | null; value_at_risk: Money | null; likely_unsold_units: number; verdict: "sells_in_time" | "likely_unsold";
+  unit_cost: Money | null; value_at_risk: Money | null; likely_unsold_units: number | null; verdict: Verdict;
+}
+export interface ItemRule { reorder_point: number | null; pack_size: number | null; min_order_qty: number | null }
+export interface QualityReport {
+  issues: Record<string, { count: number; items: { item_source_id: string; name: string }[] }>;
+  sales_history: { since: string | null; enough: boolean; needed_days: number; days_used: number | null };
+}
+export interface ForecastCheck {
+  available: boolean; periods: number; window_days: number; ahead_days: number;
+  average_error_pct?: number; naive_error_pct?: number; better?: "average" | "naive";
 }
 export interface ItemDetail {
   item_source_id: string; name: string; supplier_name: string | null; sell_price: Money | null; avg_cost: Money | null;
-  margin_pct: number | null; stock: number | null; min_qty: number | null; units_30d: number; daily_rate: string;
+  margin_pct: number | null; stock: number | null; min_qty: number | null; source_min_qty: number | null;
+  units_30d: number | null; daily_rate: string | null; days_of_cover: number | null; barcode: string | null; rule: ItemRule;
   sales_14d: { date: string; units: number }[]; batches: ItemBatch[];
   alerts: { id: number; kind: string; status: string; horizon: number | null; value_at_risk: Money | null }[];
   suggested_order_qty: number | null;
