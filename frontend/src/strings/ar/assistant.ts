@@ -28,6 +28,8 @@ export const assistant: Strings["assistant"] = {
   tools: {
     get_sales: "المبيعات", get_expiring: "المخزون قريب الانتهاء", get_shortages: "الأصناف تحت الحد الأدنى", get_dead_stock: "المخزون الراكد",
     find_item: "البحث عن صنف", get_customer_credit: "إجمالي آجل العملاء", get_supplier_dues: "مستحقات الموردين",
+    get_running_out: "أصناف توشك على النفاد", get_overstock: "المخزون الزائد", explain_item_risk: "خطر الصنف", get_period_summary: "تقرير الفترة",
+    get_orders_on_the_way: "الطلبيات في الطريق", get_purchase_budget: "ميزانية المشتريات", draft_task: "مسودة مهمة", draft_order: "مسودة طلبية",
   },
   answer: {
     expiring: (d, cur) => {
@@ -40,11 +42,12 @@ export const assistant: Strings["assistant"] = {
     order: (d, cur) => {
       const sup = d.suppliers ?? [];
       if (!d.items_below_minimum) return "لا توجد أصناف تحت الحد الأدنى. لا شيء يلزم طلبه.";
-      const lines = sup.map((x) => `${x.supplier_name}: ${items(x.lines)}، حوالي ${money(x.est_total, cur)}`).join("؛ ");
+      const lines = sup.map((x) => `${x.supplier_name}: ${items(x.lines)}${x.est_total == null ? "" : `، حوالي ${money(x.est_total, cur)}`}`).join("؛ ");
       return `${items(d.items_below_minimum)} تحت الحد الأدنى. الطلبيات المقترحة: ${lines}.`;
     },
-    sales_today: (d, cur) =>
-      `مبيعات اليوم: ${money(d.today?.total, cur)} من ${d.today?.invoices ?? 0} فاتورة. نفس اليوم من الأسبوع الماضي: ${money(d.same_day_last_week?.total, cur)} (${pct(d.change_pct ?? null)}).`,
+    sales_today: (d, cur) => d.today?.total === null
+      ? `مبيعات اليوم مخفية حتى إغلاق الوردية. نفس اليوم من الأسبوع الماضي: ${money(d.same_day_last_week?.total, cur)}.`
+      : `مبيعات اليوم: ${money(d.today?.total, cur)} من ${d.today?.invoices ?? 0} فاتورة. نفس اليوم من الأسبوع الماضي: ${money(d.same_day_last_week?.total, cur)} (${pct(d.change_pct ?? null)}).`,
     dead_stock: (d, cur) => {
       if (!d.items) return "لا يوجد مخزون راكد الآن.";
       const top = (d.top ?? []).map((t) => `${t.item_name}: ${money(t.value_at_risk, cur)}`).join("؛ ");

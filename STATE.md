@@ -1,6 +1,28 @@
 # STATE.md: progress record
 
-Last updated: 2026-12-17 (Claude Code: local Docker run, `daily.py` stand-in, one-command start; stopped before the push to GitHub, see Blockers)
+Last updated: 2026-12-28 (Claude Code: v2 phases 0-5 and 7 built on local branch `v2-phase-7`; nothing pushed; stopped at the owner decisions and the real-world items below)
+
+## v2 expansion (plan `docs/Pharmacy_Companion_Extended_Master_Implementation_Plan_v1.1.md`)
+Its phase numbers are separate from the original phases below. Approved 2026-12-28: build phases 0-5 and 7 on
+branches `v2-phase-N`; Phase 6 is skipped. Nothing is pushed or deployed without asking.
+
+- [x] Phase 0, stabilize: see `docs/REPORT_V2_PHASE_0.md`. 52 tests and the Docker check pass on fake data.
+  Real ERP connection: **blocked** (needs permission, engine, read-only login).
+- [x] Phase 1, foundation: see `docs/REPORT_V2_PHASE_1.md`. 60 tests pass. Real data comparison and ERP adapter:
+  **blocked**. Source load: **built, not validated**.
+- [x] Phase 2, inventory: see `docs/REPORT_V2_PHASE_2.md`. 70 tests pass. Forecast quality: **built, not validated**.
+  SPEC section 7 wording is proposed in the report and waits for approval.
+- [x] Phase 3, procurement: see `docs/REPORT_V2_PHASE_3.md`. 80 tests pass. Time saved: **blocked** (needs staff).
+- [x] Phase 4, finance: see `docs/REPORT_V2_PHASE_4.md`. 106 tests pass. All 18 findings of an independent review of
+  phases 1-4 are fixed. `.env` now needs `PHARMACY_TZ`. Comparison with native reports: **blocked** (needs a pharmacy).
+- [x] Phase 5, assistant and automation: see `docs/REPORT_V2_PHASE_5.md`. 163 tests pass, against local fakes only.
+  Real model answers, the 28 evaluation questions and real Telegram delivery: **built, not validated** (needs keys, a
+  budget, the pharmacist's agreement and the owner's approval).
+- [x] Phase 7, hardening: see `docs/REPORT_V2_PHASE_7.md`. Version `2.0.0-rc.1`. 188 tests pass; all v2 screens checked in a
+  browser. Pilot and owner acceptance: **blocked** (needs a pharmacy). Arabic wording: **blocked** (native speaker).
+
+v2 next: approve the proposed SPEC wording (reports 2 and 3), agree the placeholder values, add `PHARMACY_TZ` to `.env`,
+then decide on pushing. `v2-phase-7` contains all earlier v2 branches.
 
 ## Decisions agreed
 - Build a read-only companion beside the existing system. Do not replace it and do not modify its program.
@@ -41,7 +63,7 @@ Last updated: 2026-12-17 (Claude Code: local Docker run, `daily.py` stand-in, on
 - [x] Local Docker run (2026-12-17): `verify_compose.sh` found two blockers. (1) `.gitignore` line `reports/` also matched `backend/app/reports/`, so `daily.py` was never committed and the backend could not start. Replaced by `/reports/`; `backend/app/reports/daily.py` is now a STAND-IN rewritten from `docs/API.md` and the callers (same function names and JSON, new PDF layout), not the original. Its own pytest test was not run. (2) host port 5432 was taken: compose now uses `${DB_HOST_PORT:-5432}`. One-command start: backend healthcheck, `bootstrap` service in profile `dev` (`scripts/bootstrap.py`), frontend waits for it (`required: false`). Checked on a clean throwaway project (19 s) and on a re-run (all steps skipped). `verify_compose.sh` was rewritten (non-interactive, uses the bootstrap) and passes end to end: start, 401 without login, nginx `/api` proxy, backup, and restore into a throwaway database (300 items back). It found a third problem: the image's `pg_dump` 17 writes `SET transaction_timeout`, which the postgres:16 server rejects, so every restore failed. `backup.py` now ignores that one known error and still fails on any other (the repo's pytest for backups was not re-run).
 
 ## In progress
-- [ ] Nothing. Phases 1 to 7 are built; waiting for review of PR #1 (draft) and the look-and-feel review against the prototype
+- [ ] Nothing. Original phases 1 to 7 and v2 phases 0-5 and 7 are built; waiting for the decisions under "v2 next"
 
 ## Next
 1. Youssef reviews the UI against the prototype (not comparable pixel by pixel from the build container)
@@ -72,7 +94,7 @@ Last updated: 2026-12-17 (Claude Code: local Docker run, `daily.py` stand-in, on
 - The build warns about a chunk over 500 kB.
 
 ## Known limits (Phase 4)
-- Shift times assume the backend and database share a timezone.
+- Shift times need `PHARMACY_TZ` to be the pharmacy's zone; the connection check compares both clocks.
 - Non-cash total is typed by the cashier at close; once the real legacy payment data is known it can be read from sync.
 - Voids are owner-only and keep the row.
 - The 91+ day ageing bucket is covered by a unit-level check only, not in the browser. A backend restart in the middle of a shift was not tested.

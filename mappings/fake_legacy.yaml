@@ -19,6 +19,7 @@ tables:
       supplier_source_id: SupID
       min_qty: MinQty
       sell_price: SellPrc
+      barcode: Barcode
 
   batch:
     source: tbl_Batches

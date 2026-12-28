@@ -3,7 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Card, ErrorBox, Field, ghostBtn, primaryBtn } from "../components/Field";
 import { SegmentedTabs } from "../components/SegmentedTabs";
+import { AssistantUsage } from "../components/AssistantUsage";
+import { Automation } from "../components/Automation";
+import { FeaturesTab, SourceTab } from "../components/AdminSource";
+import { Retention } from "../components/Retention";
 import { StatusChip, type Tone } from "../components/StatusChip";
+import { SignOutEveryone, SystemStatus } from "../components/SystemStatus";
 import { api, ApiError, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
@@ -153,6 +158,7 @@ function UsersTab() {
           </table>
         </div>
       )}
+      <SignOutEveryone />
       <AddUser />
     </Card>
   );
@@ -193,7 +199,7 @@ function ActivityTab() {
                   <td className="py-2.5 pe-3 font-semibold">{a.username ?? s.noValue}</td>
                   <td className="py-2.5 pe-3">{label(a.action)}</td>
                   <td className="py-2.5 pe-3">{a.target ?? s.noValue}</td>
-                  <td className="py-2.5 text-[13px] text-muted" dir="ltr">{detailText(a.detail)}</td>
+                  <td className="py-2.5 text-[13px] text-muted"><bdi dir="ltr">{detailText(a.detail)}</bdi></td>
                 </tr>
               ))}
             </tbody>
@@ -257,8 +263,8 @@ function BackupsTab() {
                   <th scope="row" className="whitespace-nowrap py-2.5 pe-3 text-start font-normal tabular-nums">{dateTime(r.started_at)}</th>
                   <td className="py-2.5 pe-3"><StatusChip tone={r.status === "ok" ? "ok" : r.status === "failed" ? "danger" : "neutral"}>{s.admin.runStatus[r.status] ?? r.status}</StatusChip>
                     {r.error ? <div className="mt-1 text-[13px] text-danger">{r.error}</div> : null}</td>
-                  <td className="py-2.5 pe-3 text-[13px]" dir="ltr">{r.file_name ?? s.noValue}</td>
-                  <td className="py-2.5 tabular-nums">{sizeText(r.size_bytes)}</td>
+                  <td className="py-2.5 pe-3 text-[13px]"><bdi dir="ltr">{r.file_name ?? s.noValue}</bdi></td>
+                  <td className="py-2.5 tabular-nums"><bdi dir="ltr">{sizeText(r.size_bytes)}</bdi></td>
                 </tr>
               ))}
             </tbody>
@@ -336,20 +342,72 @@ function SettingsTab() {
   );
 }
 
+// ---------- Planning ----------
+
+const PLAN = { rate_window_days: [7, 365], lead_time_days: [0, 365], cover_days: [1, 365], overstock_days: [14, 1095], dead_stock_days: [7, 1095], on_order_days: [1, 365] } as const;
+type PlanKey = keyof typeof PLAN;
+const PLAN_KEYS = Object.keys(PLAN) as PlanKey[];
+
+function PlanningCard() {
+  const { data } = useSettings();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [f, setF] = useState<Partial<Record<PlanKey, string>>>({});
+  const [budget, setBudget] = useState<string>();
+  const [err, setErr] = useState("");
+  const save = useMutation({ mutationFn: (b: Partial<Record<PlanKey, number | null>> & { monthly_purchase_budget?: string | null }) => api<Settings>("/settings", { method: "PUT", body: JSON.stringify(b) }) });
+  if (!data) return null;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const body: Partial<Record<PlanKey, number | null>> & { monthly_purchase_budget?: string | null } = {};
+    if (budget !== undefined) {
+      if (budget.trim() && !/^\d+(\.\d{1,2})?$/.test(budget.trim())) return setErr(s.admin.budgetInvalid);
+      body.monthly_purchase_budget = budget.trim() || null;
+    }
+    for (const k of PLAN_KEYS) {
+      const v = f[k]?.trim();
+      if (v === undefined) continue;
+      const [low, high] = PLAN[k];
+      if (v && !(/^\d+$/.test(v) && Number(v) >= low && Number(v) <= high)) return setErr(s.admin.planInvalid(s.admin.plan[k], low, high));
+      body[k] = v ? Number(v) : null;
+    }
+    setErr("");
+    save.mutate(body, {
+      onSuccess: (r) => { qc.setQueryData(["settings"], r); qc.invalidateQueries(); setF({}); setBudget(undefined); toast(s.admin.settingsSaved); },
+      onError: () => setErr(s.admin.actionFailed),
+    });
+  };
+  return (
+    <Card>
+      <h2 className="text-lg font-bold">{s.admin.planTitle}</h2>
+      <p className="mt-1 text-sm text-muted">{s.admin.planIntro}</p>
+      <form onSubmit={submit} noValidate className="mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
+        {PLAN_KEYS.map((k) => <Field key={k} id={`plan-${k}`} label={s.admin.plan[k]} inputMode="numeric" autoComplete="off" value={f[k] ?? String(data[k])} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} />)}
+        <Field id="plan-budget" label={s.admin.budget} hint={s.admin.budgetHint} inputMode="decimal" autoComplete="off" value={budget ?? data.monthly_purchase_budget ?? ""} onChange={(e) => setBudget(e.target.value)} />
+        {err ? <p role="alert" className="rounded-xl bg-danger-bg p-3 text-[13px] text-danger sm:col-span-2">{err}</p> : null}
+        <div className="sm:col-span-2"><button type="submit" disabled={save.isPending} className={primaryBtn}>{save.isPending ? s.admin.saving : s.admin.saveSettings}</button></div>
+      </form>
+    </Card>
+  );
+}
+
 // ---------- Screen ----------
 
 export function Admin() {
   const [params, setParams] = useSearchParams();
-  const tab = ["users", "activity", "backups", "settings"].includes(params.get("tab") ?? "") ? params.get("tab")! : "users";
+  const tab = ["users", "activity", "backups", "settings", "features", "source", "automation", "system"].includes(params.get("tab") ?? "") ? params.get("tab")! : "users";
   const tabs = [
     { value: "users", label: s.admin.tabs.users }, { value: "activity", label: s.admin.tabs.activity },
     { value: "backups", label: s.admin.tabs.backups }, { value: "settings", label: s.admin.tabs.settings },
+    { value: "features", label: s.admin.tabs.features }, { value: "source", label: s.admin.tabs.source },
+    { value: "automation", label: s.automation.tab }, { value: "system", label: s.system.tab },
   ];
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
       <h1 className="text-[28px] font-extrabold tracking-tight">{s.admin.title}</h1>
       <SegmentedTabs value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} tabs={tabs} label={s.admin.tabsLabel}>
-        {tab === "users" ? <UsersTab /> : tab === "activity" ? <ActivityTab /> : tab === "backups" ? <BackupsTab /> : <SettingsTab />}
+        {tab === "users" ? <UsersTab /> : tab === "activity" ? <ActivityTab /> : tab === "backups" ? <BackupsTab />
+          : tab === "features" ? <FeaturesTab /> : tab === "source" ? <SourceTab /> : tab === "system" ? <div className="flex flex-col gap-5"><SystemStatus /><Retention /></div> : tab === "automation" ? <div className="flex flex-col gap-5"><Automation /><AssistantUsage /></div> : <div className="flex flex-col gap-5"><SettingsTab /><PlanningCard /></div>}
       </SegmentedTabs>
     </div>
   );

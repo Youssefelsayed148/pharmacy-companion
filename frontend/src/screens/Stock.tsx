@@ -4,14 +4,18 @@ import { SegmentedTabs } from "../components/SegmentedTabs";
 import { StatusChip, type Tone } from "../components/StatusChip";
 import { money } from "../lib/format";
 import { useSettings, useStock } from "../lib/queries";
+import { useAuth } from "../lib/auth";
+import { useOn } from "../lib/features";
+import { StockChecks } from "../components/StockChecks";
 import type { StockRow } from "../lib/types";
 import { s } from "../strings";
 
 const PAGE = 50;
-const TAB_KEYS = ["all", "low", "expiring", "dead"] as const;
-const HEALTH_TONE: Record<StockRow["health"], Tone> = { out: "danger", low: "warn", ok: "ok" };
+const TAB_KEYS = ["all", "low", "expiring", "dead", "over", "checks"] as const;
+const HEALTH_TONE: Record<StockRow["health"], Tone> = { out: "danger", low: "warn", ok: "ok", unknown: "neutral" };
 
 function LevelBar({ row }: { row: StockRow }) {
+  if (row.stock === null || row.min_qty === null) return <span className="text-xs tabular-nums text-muted">{row.stock ?? s.noValue}</span>;
   const text = s.stock.level(row.stock, row.min_qty);
   const width = Math.min(100, Math.max(0, (row.stock / Math.max(row.min_qty, 1)) * 100));
   const short = row.stock < row.min_qty;
@@ -29,8 +33,10 @@ function Chips({ row }: { row: StockRow }) {
   return (
     <>
       <StatusChip tone={HEALTH_TONE[row.health]}>{s.stock.health[row.health]}</StatusChip>
+      {row.expired_qty > 0 ? <StatusChip tone="danger">{s.expiredNotCounted(row.expired_qty)}</StatusChip> : null}
       {row.has_expiry_alert ? <StatusChip tone="warn">{s.stock.chipExpiring}</StatusChip> : null}
       {row.is_dead ? <StatusChip tone="neutral">{s.stock.chipDead}</StatusChip> : null}
+      {row.is_overstocked ? <StatusChip tone="neutral">{s.stock.chipOver}</StatusChip> : null}
     </>
   );
 }
@@ -43,8 +49,11 @@ export function Stock() {
   const [input, setInput] = useState(q);
   const [offset, setOffset] = useState(0);
   const { data: settings } = useSettings();
+  const on = useOn();
+  const { can } = useAuth();
+  const checks = tab === "checks";
   const cur = settings?.currency ?? null;
-  const { data, isLoading, isError, refetch } = useStock(tab, q, PAGE, offset);
+  const { data, isLoading, isError, refetch } = useStock(checks ? "all" : tab, q, PAGE, offset);
 
   const update = (fn: (n: URLSearchParams) => void) =>
     setParams((prev) => { const n = new URLSearchParams(prev); fn(n); return n; });
@@ -71,7 +80,7 @@ export function Stock() {
         <SegmentedTabs
           value={tab} label={s.stock.tabsLabel}
           onChange={(v) => { update((n) => n.set("tab", v)); setOffset(0); }}
-          tabs={TAB_KEYS.map((k) => ({ value: k, label: s.stock.tabs[k] }))}
+          tabs={TAB_KEYS.filter((k) => (k !== "checks" || can("pharmacist")) && on(k === "expiring" ? "expiry" : k === "dead" ? "dead_stock" : k === "over" ? "overstock" : undefined)).map((k) => ({ value: k, label: s.stock.tabs[k] }))}
         />
         <div className="flex min-w-60 flex-1 basis-60 flex-col gap-1 sm:max-w-sm">
           <label htmlFor="stock-search" className="text-xs font-semibold text-muted">{s.stock.searchLabel}</label>
@@ -80,7 +89,7 @@ export function Stock() {
         </div>
       </div>
 
-      {isError ? (
+      {checks ? <StockChecks onOpen={openItem} /> : isError ? (
         <div role="alert" className="rounded-xl bg-danger-bg p-4 text-danger">
           {s.stock.error} <button type="button" onClick={() => refetch()} className="ms-2 font-bold underline">{s.stock.retry}</button>
         </div>
@@ -103,6 +112,7 @@ export function Stock() {
                   <th scope="col" className="px-4 py-3 text-start">{s.stock.columns.supplier}</th>
                   <th scope="col" className="px-4 py-3 text-start">{s.stock.columns.health}</th>
                   <th scope="col" className="px-4 py-3 text-start">{s.stock.columns.level}</th>
+                  <th scope="col" className="px-4 py-3 text-end">{s.stock.columns.cover}</th>
                   <th scope="col" className="px-4 py-3 text-end">{s.stock.columns.sold}</th>
                   <th scope="col" className="px-4 py-3 text-end">{s.stock.columns.value}</th>
                 </tr>
@@ -116,7 +126,8 @@ export function Stock() {
                     <td className="px-4 py-3 text-muted">{r.supplier_name ?? s.stock.noSupplier}</td>
                     <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><Chips row={r} /></div></td>
                     <td className="px-4 py-3"><LevelBar row={r} /></td>
-                    <td className="px-4 py-3 text-end tabular-nums">{r.units_30d}</td>
+                    <td className="px-4 py-3 text-end tabular-nums">{r.days_of_cover === null ? s.noValue : s.stock.coverDays(r.days_of_cover)}</td>
+                    <td className="px-4 py-3 text-end tabular-nums">{r.units_30d ?? s.noValue}</td>
                     <td className="px-4 py-3 text-end tabular-nums">{money(r.value, cur)}</td>
                   </tr>
                 ))}
@@ -131,8 +142,9 @@ export function Stock() {
                 <div className="mt-0.5 text-xs text-muted">{r.supplier_name ?? s.stock.noSupplier}</div>
                 <div className="mt-2 flex flex-wrap gap-1.5"><Chips row={r} /></div>
                 <div className="mt-3"><LevelBar row={r} /></div>
-                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div><dt className="text-xs text-muted">{s.stock.columns.sold}</dt><dd className="font-semibold tabular-nums">{s.stock.soldUnits(r.units_30d)}</dd></div>
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                  <div><dt className="text-xs text-muted">{s.stock.columns.cover}</dt><dd className="font-semibold tabular-nums">{r.days_of_cover === null ? s.noValue : s.stock.coverDays(r.days_of_cover)}</dd></div>
+                  <div><dt className="text-xs text-muted">{s.stock.columns.sold}</dt><dd className="font-semibold tabular-nums">{r.units_30d === null ? s.noValue : s.stock.soldUnits(r.units_30d)}</dd></div>
                   <div><dt className="text-xs text-muted">{s.stock.columns.value}</dt><dd className="font-semibold tabular-nums">{money(r.value, cur)}</dd></div>
                 </dl>
               </li>

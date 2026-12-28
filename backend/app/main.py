@@ -21,7 +21,16 @@ from app.api.search import router as search_router
 from app.api.settings import router as settings_router
 from app.api.stock import router as stock_router
 from app.api.sync import router as sync_router
+from app.api.features import router as features_router
+from app.api.inventory import router as inventory_router
+from app.api.automation import router as automation_router
+from app.api.copilot import router as copilot_router
+from app.api.tasks import router as tasks_router
+from app.api.source import router as source_router
+from app.api.system import router as system_router
 from app.config import settings
+from app.http_guard import NoStore
+from app.version import VERSION
 
 
 @asynccontextmanager
@@ -36,15 +45,18 @@ async def lifespan(app: FastAPI):
         scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="Pharmacy Companion", lifespan=lifespan)
+app = FastAPI(title="Pharmacy Companion", version=VERSION, lifespan=lifespan)
+app.add_middleware(NoStore)
+app.include_router(system_router)
 app.include_router(sync_router)
 app.include_router(alerts_router)
 for r in (orders_router, assistant_router, events_router, kpi_router, reports_router,
           sales_router, search_router, settings_router, stock_router, shifts_router, credit_router, dues_router, notifications_router,
-          auth_router, users_router, activity_router, backups_router):
+          auth_router, users_router, activity_router, backups_router, features_router, source_router, inventory_router,
+          tasks_router, automation_router, copilot_router):
     app.include_router(r)
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": VERSION}

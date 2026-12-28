@@ -74,9 +74,9 @@ Live events: `shift`, `credit`, `dues` are published on `/events` after a change
 Both are optional and off until configured in the environment (see `.env.example`).
 
 - `GET /notifications/status` -> `{telegram_configured, ai_enabled}`. Never returns a token or key.
-- `POST /notifications/telegram/daily?date=` -> sends the daily summary text and the PDF to the configured chat: `{status:"ok", date}`; 409 if Telegram is not configured; 502 with a message (token scrubbed) if Telegram fails. The scheduler also sends it after the daily report. Every send is logged.
+- `POST /notifications/telegram/daily?date=` -> sends the daily summary text and the PDF to the configured chat: `{status:"ok", date}`; 409 if Telegram is not configured; 502 with a message (token scrubbed) if Telegram fails. Every send is logged. Scheduled sends: see "v2: assistant and automation".
 - `GET /notifications/log?limit=` -> `[{id, kind, status, detail, error, created_at}]`.
-- `POST /assistant/chat` `{question, history?:[{role:"user"|"assistant", content}]}` -> `{answer, tools_used:[{name,input}], refused}`. 503 when `AI_ENABLED` is not true; 502 with a short message when the model service fails. The model answers in the language of the question (Arabic or English). It can call only seven fixed read-only functions (sales, expiring, shortages, dead stock, find item, customer credit totals without names, supplier dues). Every question is logged in `assistant_run`.
+- `POST /assistant/chat` `{question, history?:[{role:"user"|"assistant", content}]}` -> `{answer, tools_used:[{name,input}], refused}`. 503 when `AI_ENABLED` is not true; 502 with a short message when the model service fails. The model answers in the language of the question (Arabic or English). It can call only fixed functions; the current list and answer fields are in "v2: assistant and automation". Every question is logged in `assistant_run`.
 
 ## Phase 6: login, roles, activity log, backups, Excel
 Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth/login` needs a login (cookie `pc_session`, httponly, server-side session; `AUTH_REQUIRED=false` is for local development only and acts as an owner named `local`). 401 = not logged in, 403 = role too low. `actor` fields in request bodies are ignored: the recorded actor is always the logged-in username.
@@ -99,3 +99,92 @@ Roles rank cashier < pharmacist < owner. Every route except `/health` and `/auth
 - Backups: `BACKUP_AGE_RECIPIENT` (an `age` public key) encrypts each dump (`*.dump.age`, piped straight from `pg_dump`, no plain file on disk). `BACKUP_COPY_DIR` (compose: `BACKUP_COPY_HOST_DIR`) gets a second copy of every good dump, with the same retention. A failed second copy leaves the run `ok` with a warning in `error` and the status `copy_failing`. `POST /backups/run` also returns `encrypted` and `copy_error`. Restore of an encrypted file: `python -m app.backup restore FILE.dump.age EMPTY_DATABASE_URL KEY_FILE`.
 - `GET /assistant/ask?q=order` no longer returns `est_total` to a cashier (counts only); pharmacist and owner still get it.
 - `POST /assistant/chat`: per user per day caps on questions and on tokens (input + output) from `assistant_run`; over the cap returns 429 before any model call. Settings `assistant_daily_questions` (default 30) and `assistant_daily_tokens` (default 200000) are owner-editable through `PUT /settings`; 0 = no cap, null = back to the default. The day starts at local midnight. A single answer can pass the token cap once; the next question is then refused.
+
+## v2: features and data source
+- `GET /features` (any role) -> `{name:{enabled, reason}}`; reason is `off`, `source`, `deployment`, `not_configured` or `needs:<module>`.
+- `PUT /features` (owner) `{name: bool}`. Logged. A switched-off module answers 404 on its routes; its alerts are hidden, not deleted.
+- `GET /source` (owner): mapping, synced row counts, read position and unmapped fields per table.
+- `POST /source/check` (owner): connects and returns `{ok, error, missing, writable, clock_off_minutes}`; `ok` is false from 5 minutes difference.
+- `GET /sync/runs?kind=&status=&limit=` (owner): run history with reconciliation differences.
+- Unknown values are `null` (cost, stock, minimum, selling price). `/alerts/summary` adds `alerts_with_unknown_cost`;
+  order groups add `lines_without_cost`; stock `health` may be `unknown`.
+
+## v2: inventory planning
+- `PUT /items/{id}/rule` (pharmacist) `{reorder_point, pack_size, min_order_qty}`; null = no rule. `GET /items/{id}` returns
+  `rule`, `source_min_qty`, `days_of_cover`, `barcode`; batch `verdict` is `sells_in_time|likely_unsold|expired|unknown`.
+- `GET /inventory/quality` (pharmacist): source data problems and the sales history used.
+- `GET /inventory/forecast-check` (pharmacist): forecast error next to a naive baseline, or `available:false`.
+- Alert kinds `stockout_risk` and `overstock`. `POST /alerts/{id}/actions` accepts `outcome`
+  (`returned|moved|discounted|written_off|ordered|not_needed|other`); `GET /alerts/{id}/actions` is the history.
+- `/alerts/summary`: `likely_unsold_value` is null when unknown for every batch; `unsold_unknown` counts unknown batches.
+- `/stock?tab=over`. `/settings` adds `rate_window_days`, `lead_time_days`, `cover_days`, `overstock_days`, `dead_stock_days`.
+
+## v2: orders
+- `GET /orders/suggestions`: lines add `reason`, `on_order_qty`, `needed_qty`, `pack_size`, `min_order_qty`, `days_of_cover`,
+  `other_prices`, and `over_budget` when a budget is set. Groups add `rule`.
+- `POST /orders/approve?format=` `{request_id, supplier_source_id, lines:[{item_source_id, qty, est_unit_cost, on_order_qty}]}`.
+  The same `request_id` returns the same order; 409 when the id was used for other content, or the cost or on-order
+  quantity changed.
+- `GET /orders` history with `state` (`waiting|partly_received|received|late|cancelled|closed|untracked`), receipts and events.
+- `GET /orders/{id}/export?format=`, `POST /orders/{id}/cancel` (409 when part arrived), `POST /orders/{id}/close`.
+- `GET /orders/budget`, `PUT /orders/suppliers/{id}/rule` `{lead_time_days, min_order_value}`.
+- `/settings` adds `on_order_days` and `monthly_purchase_budget` (null for a cashier). Module `price_comparison` is off by default.
+
+## v2: finance
+- `GET /reports/period?period=week|month&date=` and `/reports/period.pdf` (pharmacist): `week` = 7 days ending on `date`,
+  `month` = the calendar month up to `date`. `incomplete` is true when the source was not read to the end of the period.
+  `margin.amount` is null when too few sales have a known cost. `exposure` parts overlap: do not add them.
+  `balances` are typed into the companion, not read from the source.
+- `/sales/overview`: for a cashier with an open shift today's figures are null and `hidden` is `open_shift`.
+- Closed shifts add `sales_may_be_incomplete`.
+- `/reports/period`: a running period is compared up to `previous.until`. `series[].total`, `sales.*` and `target.pct` are
+  null when those days were not read.
+- For a cashier with an open shift, every day from the shift's start is null in `/sales/overview` and `/items/{id}` `sales_14d`.
+- Alert payloads leave out `est_unit_cost` and `est_line_total` for a cashier. `/sync/status` `detail` is for the owner only.
+- `/alerts/summary` adds `expiring_value`; values are null when no cost is known; `dead_stock` adds `known` and `needed_days`.
+- `expired_qty` in `/stock`, `/items/{id}` and order lines: units left out of cover, health and suggestions.
+- `GET /alerts/assignees` (pharmacist); `POST /alerts/{id}/actions` `{action:"assigned", assignee}`; alerts add `assignee`.
+
+## v2: assistant and automation
+- `POST /assistant/chat` (pharmacist) -> `{answer, tools_used, refused, reason, unverified_numbers, data_until, stale, drafts}`.
+  `reason` is `clinical`, `model` or null. `unverified_numbers` are numbers in the answer that the data it read does not
+  contain. 429 starts with "Daily limit" or "Monthly limit".
+- Tools: `get_sales`, `get_expiring`, `get_shortages` (module `orders`), `get_running_out`, `get_dead_stock`, `get_overstock`,
+  `find_item`, `explain_item_risk`, `get_period_summary`, `get_orders_on_the_way`, `get_purchase_budget`,
+  `get_customer_credit`, `get_supplier_dues`, `draft_task`, `draft_order`. A result is
+  `{"_meta": {source, data_until, stale, unknown, truncated?}, "pharmacy_data": {...}}`; `unknown` lists the null fields.
+- `GET /assistant/drafts` (pharmacist, own drafts) -> `[{id, kind: task|order, content, unverified_numbers, created_at}]`.
+  `POST /assistant/drafts/{id}/confirm` `{content}` makes the task; 409 when `content` is not the stored draft. An order
+  draft is confirmed by sending its `content` to `POST /orders/approve`. `POST /assistant/drafts/{id}/dismiss`.
+- `GET /assistant/usage?month=YYYY-MM` (owner) -> `{month, budget_tokens, input_tokens, output_tokens, tokens, questions,
+  by_status, answers_with_unverified_numbers, people, models, tools}`. No prices.
+- `/settings` adds `assistant_monthly_tokens` (null = no monthly limit).
+- Module `tasks` (pharmacist): `GET /tasks?status=open|done|cancelled&assignee=&limit=`, `POST /tasks`
+  `{title, note, assignee, due_on}` (201), `PATCH /tasks/{id}` `{assignee?, due_on?}`, `POST /tasks/{id}/done`, `POST /tasks/{id}/cancel`.
+- `GET /automation` (owner) -> `{templates, sends, template_modules, tasks, telegram, messages}`; `PUT /automation`
+  `{templates?: {name: bool}, sends?: {name: bool}}`. Templates: `weekly_expiry_check`, `remove_expired`, `late_orders`.
+  Sends: `daily`, `weekly`, `monthly`, `alerts`. Message `status`: `pending|sending|sent|failed|unknown|skipped`.
+- `POST /automation/messages/{id}/retry` (owner): only `failed` or `unknown`, else 409. `unknown` means the answer was
+  lost: check the chat first.
+
+## v2: operations (Phase 7)
+Owner only, except where noted.
+- Every response has `Cache-Control: no-store`. `GET /health` (no login) -> `{status, version}`.
+- `GET /system/status` -> `{state, checked_at, version, plan, ai_allowance:{questions, tokens, monthly_tokens}, parts:[{name, state, code, at,
+  error, info}]}`. `state`: `ok|warning|failing|off`. `name`: `source`, `reconciliation`, `jobs`, `backups`, `reports`,
+  `notifications`, `disk`. `code`: `ok|never|late|failed|stuck|recovered|copy_failed|low_space|no_space|unreachable|
+  check_failed|sync_off|module_off|sends_off|unsure`. `unsure`: a message may not have arrived; `info` counts
+  `messages_failed` and `messages_unknown`. `at` = when it last worked.
+- `GET /retention` -> `{logs:[{key, days, min_days, max_days, rows, oldest}], last_run}`. Keys: `activity` (at least 180
+  days, a placeholder), `sessions`, `sync_runs`, `notifications`, `reports`, `assistant` (at least 32, for the monthly limit),
+  `drafts`, `tasks`, `messages`. `days: null` = keep everything. Never removed: open tasks, waiting drafts, messages that are
+  pending, sending or unknown, and the row of a message whose day could still be queued again.
+- `POST /retention/preview` `{periods:{key: days|null}}` -> `{would_remove:{key: rows}}`; removes nothing.
+- `PUT /retention` `{periods, confirm}`: 409 without `confirm` when a period is set; 422 below the minimum or for any
+  other table. Rows go at night, half an hour after the backup. The newest run of each kind and result is always kept.
+- `POST /users/sign-out-all` -> `{ended}`: ends every session except the caller's.
+- `POST /auth/login`: 429 also after `LOGIN_MAX_FAILS_PER_ADDRESS` failures from one address in 15 minutes.
+- `GET /events` ends when the user is disabled or signed out. `POST /assistant/chat` answers 401 or 403 when the user was
+  disabled or got another role while the question was running.
+- `PRODUCT_PLAN=core` shows as reason `deployment` in `GET /features`. `GET /settings` returns the assistant limits after
+  the installation's ceiling.

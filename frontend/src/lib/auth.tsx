@@ -14,8 +14,10 @@ interface Auth {
   logout: () => Promise<void>;
   /** True when the session ended by itself (expiry), so the login page can say so. */
   ended: boolean;
+  /** The server gave no answer yet about who is signed in. */
+  unreachable: boolean;
 }
-const AuthContext = createContext<Auth>({ user: undefined, can: () => false, login: async () => {}, logout: async () => {}, ended: false });
+const AuthContext = createContext<Auth>({ user: undefined, can: () => false, login: async () => {}, logout: async () => {}, ended: false, unreachable: false });
 export const useAuth = () => useContext(AuthContext);
 
 const ME_KEY = ["auth", "me"];
@@ -24,12 +26,13 @@ const ME_KEY = ["auth", "me"];
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [ended, setEnded] = useState(false);
-  const { data } = useQuery({
+  const { data, errorUpdateCount } = useQuery({
     queryKey: ME_KEY,
     queryFn: async () => {
-      try { return await api<Me>("/auth/me"); } catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e; }
+      try { return await api<Me>("/auth/me", { signal: AbortSignal.timeout(10_000) }); } catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e; }
     },
     staleTime: Infinity, retry: 1,
+    refetchInterval: (q) => (q.state.data === undefined && q.state.errorUpdateCount > 0 ? 5000 : false),
   });
 
   const signedOut = useCallback(() => {
@@ -55,6 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signedOut();
   }, [signedOut]);
 
-  const value = useMemo<Auth>(() => ({ user: data, can: (min) => atLeast(data?.role, min), login, logout, ended }), [data, login, logout, ended]);
+  const value = useMemo<Auth>(() => ({ user: data, can: (min) => atLeast(data?.role, min), login, logout, ended, unreachable: data === undefined && errorUpdateCount > 0 }), [data, login, logout, ended, errorUpdateCount]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

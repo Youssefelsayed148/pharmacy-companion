@@ -4,6 +4,7 @@ import { days } from "./plural";
 export const credit: Strings["credit"] = {
   title: "آجل العملاء",
   subtitle: "من يدين للصيدلية بمال، ومنذ متى. تُسدَّد الدفعات من أقدم مبلغ أولًا.",
+  typedIn: "هذه السجلات تُكتب هنا، ولا تُقرأ من نظام الصيدلية.",
   totalOwed: "إجمالي المستحق للصيدلية",
   ageingTitle: "أعمار المبالغ غير المسددة",
   ageingNote: "تُحسب من تاريخ كل مبلغ.",

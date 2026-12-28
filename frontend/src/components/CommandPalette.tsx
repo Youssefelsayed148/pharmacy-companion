@@ -3,14 +3,12 @@ import { Command } from "cmdk";
 import { useEffect, useState } from "react";
 import { useSearch } from "../lib/queries";
 import { useAuth } from "../lib/auth";
+import { useOn } from "../lib/features";
 import { s } from "../strings";
-import { moneyNav, type NavItem } from "./navItems";
+import { mainNav, moneyNav, type NavItem } from "./navItems";
 
 const goList = (): NavItem[] => [
-  { to: "/", key: "home", label: s.nav.home, min: "cashier" }, { to: "/expiry", key: "expiry", label: s.nav.expiry, min: "cashier" },
-  { to: "/orders", key: "orders", label: s.nav.orders, min: "pharmacist" }, { to: "/stock", key: "stock", label: s.nav.stock, min: "cashier" },
-  { to: "/report", key: "report", label: s.nav.report, min: "pharmacist" }, ...moneyNav(),
-  { to: "/admin", key: "admin", label: s.nav.admin, min: "owner" },
+  ...mainNav(), ...moneyNav(), { to: "/admin", key: "admin", label: s.nav.admin, min: "owner" },
 ];
 
 
@@ -22,7 +20,8 @@ export function CommandPalette({ open, onOpenChange, onGo }: { open: boolean; on
   useEffect(() => { if (!open) setQ(""); }, [open]);
   const { data } = useSearch(debounced);
   const { can } = useAuth();
-  const nav = goList().filter((g) => can(g.min)).filter((g) => g.label.toLowerCase().includes(q.trim().toLowerCase()));
+  const on = useOn();
+  const nav = goList().filter((g) => can(g.min) && on(g.feature)).filter((g) => g.label.toLowerCase().includes(q.trim().toLowerCase()));
   const row = "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-sm data-[selected=true]:bg-brand-soft data-[selected=true]:text-brand";
   const group = "px-1 py-1 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted";
   return (

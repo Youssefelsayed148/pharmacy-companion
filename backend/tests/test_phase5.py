@@ -116,7 +116,7 @@ def test_assistant_runs_tools_for_real_and_answers_from_their_results(companion,
             return 200, message([{"type": "tool_use", "id": "tu1", "name": "get_sales", "input": {}}], "tool_use")
         last = req["messages"][-1]["content"][0]
         assert last["type"] == "tool_result" and last["tool_use_id"] == "tu1"
-        total = json.loads(last["content"])["today"]["total"]  # the real tool result from the real database
+        total = json.loads(last["content"])["pharmacy_data"]["today"]["total"]  # the real tool result from the real database
         return 200, message([{"type": "text", "text": f"مبيعات اليوم {total}"}], "end_turn")
 
     fake = anthropic_fake(script)
@@ -127,7 +127,7 @@ def test_assistant_runs_tools_for_real_and_answers_from_their_results(companion,
         fake.close()
     assert r["answer"] == "مبيعات اليوم 41.00" and r["tools_used"] == [{"name": "get_sales", "input": {}}]
     first = json.loads(fake.requests[0]["body"])
-    assert {t["name"] for t in first["tools"]} == {"get_sales", "get_expiring", "get_shortages", "get_dead_stock",
+    assert {t["name"] for t in first["tools"]} >= {"get_sales", "get_expiring", "get_shortages", "get_dead_stock",
                                                   "find_item", "get_customer_credit", "get_supplier_dues"}
     assert "language of the question" in first["system"]
     with companion() as s:
@@ -155,13 +155,14 @@ def test_assistant_refusal_and_service_error_are_logged(companion, ai, monkeypat
 
 def test_tools_do_not_expose_customer_names_and_bad_input_is_an_error_result(companion):
     from app.assistant.tools import run_tool
+    from app.auth import LOCAL
     with companion() as s:
         c = Customer(name="Zed Secretname")
         s.add(c)
         s.flush()
         s.add(CreditEntry(customer_id=c.id, kind="charge", amount=D("75"), entry_date=TODAY))
         s.commit()
-    text, err = run_tool("get_customer_credit", {})
-    assert not err and "Secretname" not in text and json.loads(text)["total_owed"] == "75.00"
-    assert run_tool("get_sales", {"date": "not-a-date"})[1] is True
-    assert run_tool("drop_tables", {})[1] is True
+    text, err = run_tool("get_customer_credit", {}, LOCAL)
+    assert not err and "Secretname" not in text and json.loads(text)["pharmacy_data"]["total_owed"] == "75.00"
+    assert run_tool("get_sales", {"date": "not-a-date"}, LOCAL)[1] is True
+    assert run_tool("drop_tables", {}, LOCAL)[1] is True

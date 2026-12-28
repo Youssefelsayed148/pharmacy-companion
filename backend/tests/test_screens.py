@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.main import app
-from app.models import Item, OrderDraft, ReportRun, SaleLine, Supplier
+from app.models import Item, OrderDraft, PurchaseLine, ReportRun, SaleLine, Supplier
 
 TODAY = date.today()
 
@@ -56,8 +56,14 @@ def test_sales_overview_change_versus_same_weekday_last_week(companion):
 def test_order_approval_csv_totals_and_stored_total(companion):
     sf = companion
     with sf() as s:
-        s.add(Supplier(source_id="7", name="Fake Supplier 07")); s.commit()
-    body = {"supplier_source_id": "7", "actor": "test", "lines": [
+        s.add(Supplier(source_id="7", name="Fake Supplier 07"))
+        for sid, name, cost in (("1", "Item one", "6.50"), ("2", "Item two", "1.25"), ("3", "No cost", None), ("4", "Zero", "9.99")):
+            s.add(Item(source_id=sid, name=name, supplier_source_id="7"))
+            if cost:
+                s.add(PurchaseLine(source_id=sid, purchase_no=sid, item_source_id=sid, supplier_source_id="7", quantity=1,
+                                   unit_cost=D(cost), purchased_at=datetime.combine(TODAY - timedelta(days=9), time(9))))
+        s.commit()
+    body = {"request_id": "request-1", "supplier_source_id": "7", "actor": "test", "lines": [
         {"item_source_id": "1", "item_name": "Item one", "qty": 30, "est_unit_cost": "6.50"},   # 195.00
         {"item_source_id": "2", "item_name": "Item two", "qty": 3, "est_unit_cost": "1.25"},    # 3.75
         {"item_source_id": "3", "item_name": "No cost", "qty": 5, "est_unit_cost": None},        # no total

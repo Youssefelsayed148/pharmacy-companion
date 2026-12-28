@@ -23,6 +23,8 @@ class SyncCursor(Base):
 
     __tablename__ = "sync_cursor"
 
+    source_key: Mapped[str] = mapped_column(String(40), primary_key=True, default="main")
+
     table_name: Mapped[str] = mapped_column(String(50), primary_key=True)
     last_modified: Mapped[datetime] = mapped_column(DateTime)
     last_key: Mapped[str] = mapped_column(String(64))
@@ -37,6 +39,8 @@ class SyncRun(Base):
     __tablename__ = "sync_run"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(40), server_default="main")
+    mapping_hash: Mapped[str | None] = mapped_column(String(64))
     kind: Mapped[str] = mapped_column(String(20), index=True)  # delta | reconcile
     status: Mapped[str] = mapped_column(String(20))  # running | ok | failed
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

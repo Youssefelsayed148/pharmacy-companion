@@ -1,5 +1,6 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import type { ReactNode } from "react";
+import { isRtl } from "../strings";
 
 export interface TabDef { value: string; label: string; count?: number }
 
@@ -8,7 +9,7 @@ export function SegmentedTabs({ value, onChange, tabs, label, children }: {
   value: string; onChange: (v: string) => void; tabs: TabDef[]; label: string; children?: ReactNode;
 }) {
   return (
-    <Tabs.Root value={value} onValueChange={onChange}>
+    <Tabs.Root value={value} onValueChange={onChange} dir={isRtl() ? "rtl" : "ltr"}>
       <Tabs.List aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-surface2 p-1">
         {tabs.map((t) => (
           <Tabs.Trigger

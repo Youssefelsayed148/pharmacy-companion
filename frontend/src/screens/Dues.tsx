@@ -209,6 +209,7 @@ export function Dues() {
       <div>
         <h1 className="text-[28px] font-extrabold tracking-tight">{s.dues.title}</h1>
         <p className="mt-1.5 text-[15px] text-muted">{s.dues.subtitle}</p>
+        <p className="mt-1 text-[13px] text-muted">{s.dues.typedIn}</p>
       </div>
       {isError ? <ErrorBox message={s.error} onRetry={() => refetch()} retryLabel={s.retry} /> : isLoading || !data ? <p className="text-sm text-muted">{s.loading}</p> : (
         <>

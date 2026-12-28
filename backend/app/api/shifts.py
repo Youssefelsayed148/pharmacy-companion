@@ -14,10 +14,12 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_session_factory
 from app.events import bus
+from app.features import require_feature
 from app.finance.money import cash_difference, expected_cash, q
 from app.models import SaleLine, Shift
+from app.reports.period import is_behind, last_read
 
-router = APIRouter()
+router = APIRouter(dependencies=[require_feature("closing")])
 
 
 def _out(s: Shift) -> dict:
@@ -26,7 +28,8 @@ def _out(s: Shift) -> dict:
     if s.status == "closed":  # expected figures exist only after closing
         d.update(closed_at=s.closed_at.isoformat(), closed_by=s.closed_by, counted_cash=str(s.counted_cash),
                  non_cash_total=str(s.non_cash_total), sales_total=str(s.sales_total),
-                 expected_cash=str(s.expected_cash), difference=str(s.difference), note=s.note)
+                 expected_cash=str(s.expected_cash), difference=str(s.difference), note=s.note,
+                 sales_may_be_incomplete=is_behind(s.sales_data_until, s.closed_at))
     return d
 
 
@@ -75,7 +78,7 @@ def open_shift(body: OpenIn, user: CurrentUser = Depends(require("cashier"))) ->
 @router.post("/shifts/{shift_id}/close")
 def close_shift(shift_id: int, body: CloseIn, user: CurrentUser = Depends(require("cashier"))) -> dict:
     with get_session_factory()() as s:
-        sh = s.get(Shift, shift_id)
+        sh = s.get(Shift, shift_id, with_for_update=True)  # two closes at once: the second one is refused
         if sh is None:
             raise HTTPException(404, "shift not found")
         if sh.status != "open":
@@ -89,6 +92,7 @@ def close_shift(shift_id: int, body: CloseIn, user: CurrentUser = Depends(requir
         sh.status, sh.closed_at, sh.closed_by, sh.note = "closed", now, user.username, body.note
         sh.counted_cash, sh.non_cash_total, sh.sales_total = q(body.counted_cash), non_cash, sales
         sh.expected_cash, sh.difference = exp, cash_difference(q(body.counted_cash), exp)
+        sh.sales_data_until = last_read(s)
         s.commit()
         out = _out(sh)
     log_activity(user, "shift_closed", str(shift_id), {"difference": out["difference"]})

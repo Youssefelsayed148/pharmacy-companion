@@ -38,6 +38,7 @@ class Shift(Base):
     expected_cash: Mapped[Decimal | None] = mapped_column(Money)
     difference: Mapped[Decimal | None] = mapped_column(Money)  # counted - expected
     note: Mapped[str | None] = mapped_column(Text)
+    sales_data_until: Mapped[datetime | None] = mapped_column(DateTime)  # last successful read at closing time
 
 
 class Customer(Base):

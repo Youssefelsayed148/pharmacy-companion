@@ -12,6 +12,7 @@ CREATE TABLE "tbl_Items" (
   "SupID" integer,
   "MinQty" integer NOT NULL DEFAULT 0,
   "SellPrc" numeric(12,2) NOT NULL,
+  "Barcode" text,
   "LastMod" timestamp NOT NULL
 );
 CREATE TABLE "tbl_Batches" (

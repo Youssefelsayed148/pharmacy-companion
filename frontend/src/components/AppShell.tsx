@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { useOn } from "../lib/features";
 import { adminNav, mainNav, moneyNav } from "./navItems";
 import type { NavItem } from "./navItems";
 import { useSummary, useSettings } from "../lib/queries";
 import { useTheme } from "../theme/useTheme";
 import { getLang, s, setLang } from "../strings";
 import { SyncPill } from "./SyncPill";
+import { OfflineBanner } from "./OfflineBanner";
 import { SyncBanner } from "./SyncBanner";
 import { BackupBanner } from "./BackupBanner";
 import { UserMenu } from "./UserMenu";
@@ -24,6 +26,7 @@ const icons: Record<string, string> = {
   closing: "M4 6h16v12H4zM4 10h16M8 15h3",
   credit: "M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0M12 14v3M10.5 15.5h3",
   dues: "M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8",
+  tasks: "M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8",
   admin: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
 };
 export function Icon({ name }: { name: string }) {
@@ -31,13 +34,14 @@ export function Icon({ name }: { name: string }) {
 }
 
 // The phone shows summary views only: Home, Expiry, Orders (pharmacist and up) and Assistant.
-const phoneTabs = (): NavItem[] => [mainNav()[0], mainNav()[1], mainNav()[2], { to: "/assistant", key: "assistant", label: s.nav.assistant, min: "cashier" }];
+const phoneTabs = (): NavItem[] => [mainNav()[0], mainNav()[1], mainNav()[2], { to: "/assistant", key: "assistant", label: s.nav.assistant, min: "cashier", feature: "assistant" }];
 
 function Nav() {
   const { data } = useSummary();
   const { can } = useAuth();
-  const main = mainNav().filter((n) => can(n.min));
-  const money = moneyNav().filter((n) => can(n.min));
+  const on = useOn();
+  const main = mainNav().filter((n) => can(n.min) && on(n.feature));
+  const money = moneyNav().filter((n) => can(n.min) && on(n.feature));
   const adm = adminNav().filter((n) => can(n.min));
   const badge: Record<string, number | undefined> = {
     expiry: data ? data.expiring_by_horizon["0"].batches + data.expiring_by_horizon["30"].batches : undefined,
@@ -72,7 +76,8 @@ function Nav() {
 
 function BottomTabs() {
   const { can } = useAuth();
-  const tabs = phoneTabs().filter((n) => can(n.min));
+  const on = useOn();
+  const tabs = phoneTabs().filter((n) => can(n.min) && on(n.feature));
   return (
     <nav aria-label={s.tabBarLabel} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       {tabs.map((n) => (
@@ -142,6 +147,7 @@ export function AppShell() {
       <Nav />
       <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
         <TopBar onSearch={() => setPaletteOpen(true)} />
+        <OfflineBanner />
         <SyncBanner />
         <BackupBanner />
         <main id="main" className="min-w-0 flex-1 p-4 md:p-8">{forbidden ? <NoAccess /> : <Outlet />}</main>

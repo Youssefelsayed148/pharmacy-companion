@@ -1,5 +1,5 @@
 import type { Strings } from "../en";
-import { days, units } from "./plural";
+import { batches, days, units } from "./plural";
 
 export const expiry: Strings["expiry"] = {
   title: "مركز الصلاحية",
@@ -8,6 +8,7 @@ export const expiry: Strings["expiry"] = {
   tabs: { "0": "منتهية", "30": "30 يومًا", "60": "60 يومًا", "90": "90 يومًا" },
   listLabel: (tab: string) => `التشغيلات: ${tab}`,
   suggested: "أرجعها للمورد أو خفّض سعرها أو قدّم بيعها: القرار لك.",
+  suggestedExpired: "لا يجوز بيع المخزون المنتهي. أزله من الرف ثم أرجعه للمورد أو أعدمه.",
   itemFallback: (id: string) => `صنف رقم ${id}`,
   batch: (no: string | null) => (no ? `تشغيلة ${no}` : "تشغيلة (بدون رقم)"),
   expires: (iso: string) => `تنتهي ${iso}`,
@@ -18,6 +19,24 @@ export const expiry: Strings["expiry"] = {
   daysLeft: (n: number) => (n < 0 ? `انتهت منذ ${days(-n)}` : n === 0 ? "تنتهي اليوم" : `متبقٍّ ${days(n)}`),
   verdictSells: "تُباع في الوقت المناسب",
   verdictUnsold: (n: number) => `المتوقع ألا يُباع ${units(n)}`,
+  verdictUnknown: "وتيرة البيع غير معروفة",
+  assumption: "يفترض التقدير أن التشغيلة الأقرب انتهاءً تُباع أولًا، وأن كل تشغيلات الصنف تتقاسم المبيعات نفسها.",
+  explainUnknown: "لا يوجد سجل مبيعات كافٍ بعد لتقدير ما سيُباع منها.",
+  explainShared: (n: number) => `تتقاسم هذه المبيعات ${batches(n)} أخرى من الصنف نفسه؛ والأقرب انتهاءً تُباع أولًا.`,
+  sortLabel: "الترتيب حسب",
+  sortValue: "المبلغ المعرّض للخطر",
+  sortDate: "تاريخ الانتهاء",
+  outcomeLabel: "ماذا تم؟",
+  outcomeChoose: "اختر...",
+  outcomeSave: "حفظ",
+  outcomes: { returned: "أُرجعت للمورد", moved: "قُدّمت على الرف", discounted: "خُفّض سعرها", written_off: "أُعدمت", ordered: "تم الطلب", not_needed: "لا حاجة لشيء", other: "شيء آخر" },
+  saveFailed: "تعذّر الحفظ. حاول مرة أخرى.",
+  assignLabel: "المسؤول",
+  assignNobody: "لا أحد",
+  assignFor: (name: string) => `المسؤول عن: ${name}`,
+  assignedToast: (who: string) => `تم الإسناد إلى ${who}.`,
+  mineLabel: "المُسند إليّ",
+  mineEmpty: "لا شيء مُسند إليك في هذا التبويب.",
   explainLabel: "لماذا",
   explain: (v) =>
     `بيع ${units(v.units)} في آخر ${days(v.windowDays)} (${v.rate} في اليوم)؛ المتبقي ${days(v.daysLeft)} × المعدل = حوالي ${units(v.soldBefore)} تُباع قبل الانتهاء؛ والمخزون ${v.quantity}.`,
